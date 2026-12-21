@@ -1145,6 +1145,8 @@ void QDECL Com_Error(int code, const char* fmt, ...)
 	else if (code == ERR_DROP)
 	{
 		Com_Printf(CON_CHANNEL_SYSTEM, "********************\nERROR: %s\n********************\n", com_errorMessage);
+		// exit() has hung here with every thread on a lock; the watchdog _exits so pm2 restarts us.
+		Sys_BeginShutdownWatchdog();
 		SV_Shutdown(va("Server crashed: %s", com_errorMessage));
 		/*FS_PureServerSetLoadedPaks("", "");*/
 		com_errorEntered = qfalse;
