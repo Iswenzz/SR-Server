@@ -1,7 +1,8 @@
 #pragma once
 #include "Common.hpp"
 
-struct playerState_tt
+// The player state up to its huds, which are most of its size.
+struct playerStateBase_tt
 {
 	int commandTime;
 	int pm_type;
@@ -115,6 +116,10 @@ struct playerState_tt
 	char weaponmodels[128];
 	int deltaTime;
 	int killCamEntity;
+};
+
+struct playerState_tt : playerStateBase_tt
+{
 	hudElemState_t hud;
 };
 

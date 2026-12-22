@@ -21,6 +21,8 @@ namespace SR
 		constexpr int TrackAhead = 200;
 		constexpr float TrackNear = 200.0f;
 		constexpr float TrackFar = 1000.0f;
+		// The whole path is long, so it is searched this often at most.
+		constexpr int TrackSearchInterval = 250;
 	}
 
 	GhostPlayer::GhostPlayer(class Player *player)
@@ -46,6 +48,7 @@ namespace SR
 		RecordTime = recordTime;
 		Progress = 0;
 		TrackTime = 0;
+		SearchTime = 0;
 		HasDelta = false;
 		Finished = false;
 
@@ -121,7 +124,7 @@ namespace SR
 			FrameIndex--;
 
 		const DemoFrame &frame = frames[FrameIndex];
-		ps = frame.ps;
+		std::memcpy(&ps, &frame.ps, sizeof(frame.ps));
 		if (FrameIndex == last)
 			return true;
 
@@ -147,7 +150,7 @@ namespace SR
 	int GhostPlayer::Snapshot(const client_t *receiver, entityState_t *entity, clientState_t *client)
 	{
 		const int slot = Slot();
-		playerState_t ps;
+		playerState_t ps = {};
 		if (slot < 0 || !Frame(receiver, ps))
 			return -1;
 
@@ -182,8 +185,8 @@ namespace SR
 
 		for (int i = from; i < to; i++)
 		{
-			const playerState_t &start = frames[i].ps;
-			const playerState_t &end = frames[i + 1].ps;
+			const auto &start = frames[i].ps;
+			const auto &end = frames[i + 1].ps;
 			const bool cut = (start.eFlags ^ end.eFlags) & PLAYER_TELEPORT_BIT;
 
 			vec3_t stretch, offset, apart;
@@ -228,8 +231,9 @@ namespace SR
 		const int to = std::min(Progress + TrackAhead, last);
 		float distance = Nearest(origin, from, to, index, fraction);
 
-		if (distance > TrackNear * TrackNear)
+		if (distance > TrackNear * TrackNear && svs.time - SearchTime >= TrackSearchInterval)
 		{
+			SearchTime = svs.time;
 			int otherIndex = 0;
 			float otherFraction = 0;
 			const float other = Nearest(origin, 0, last, otherIndex, otherFraction);

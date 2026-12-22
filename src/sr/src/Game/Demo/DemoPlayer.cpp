@@ -23,6 +23,7 @@ namespace SR
 	{
 		Demo = demo;
 		Name = name.empty() ? demo->PlayerName : name;
+		CurrentFrame = demo->Frames.front();
 		FrameIndex = 0;
 		PreviousFrameIndex = 0;
 		Clock = 0;
@@ -40,6 +41,17 @@ namespace SR
 	// The camera entity belongs to the script, which deletes it.
 	void DemoPlayer::Stop()
 	{
+		// Whoever sees the demo was sent its movers, so the real ones have to be sent whole
+		if (Demo)
+		{
+			for (int i = 0; i < sv_maxclients->integer; i++)
+			{
+				client_t *cl = &svs.clients[i];
+				if (cl->state == CS_ACTIVE && cl->gentity && cl->gentity->client
+					&& cl->gentity->client->ps.clientNum == Player->ps->clientNum)
+					cl->deltaMessage = 0;
+			}
+		}
 		Player->cl->deltaMessage = 0;
 		Demo.reset();
 		Entity = nullptr;
@@ -60,10 +72,15 @@ namespace SR
 		gentity_t *gEntity = &g_entities[to->number];
 		bool shouldUpdate = gEntity && gEntity->classname == scr_const.script_brushmodel;
 
-		auto it = CurrentFrame.entities.find(to->number);
-		if (it != CurrentFrame.entities.end() && shouldUpdate)
+		const entityState_t *recorded = nullptr;
+		if (shouldUpdate && CurrentFrame.entities)
 		{
-			entityState_t demoEntity = it->second;
+			const auto it = CurrentFrame.entities->find(to->number);
+			recorded = it != CurrentFrame.entities->end() ? &it->second : nullptr;
+		}
+		if (recorded)
+		{
+			entityState_t demoEntity = *recorded;
 			vec3_t pos;
 
 			entity.lerp.pos.trType = TR_STATIONARY;
@@ -191,7 +208,7 @@ namespace SR
 		playerState_t originalPS = *Player->ps;
 
 		// Copy the demo frame to the player without huds.
-		memcpy(Player->ps, &CurrentFrame.ps, sizeof(playerState_t) - sizeof(hudElemState_t));
+		memcpy(Player->ps, &CurrentFrame.ps, sizeof(CurrentFrame.ps));
 		Player->cl->clFPS = CurrentFrame.fps;
 
 		// State
@@ -250,7 +267,7 @@ namespace SR
 
 		// Movement
 		VectorCopy(CurrentFrame.ps.origin, frame->ps.origin);
-		SetClientViewAngle(Player->cl->gentity, CurrentFrame.ps.viewangles);
+		SetClientViewAngle(Player->cl->gentity, glm::value_ptr(CurrentFrame.ps.viewangles));
 		VectorCopy(Player->ps->viewangles, frame->ps.viewangles);
 		VectorCopy(Player->ps->delta_angles, frame->ps.delta_angles);
 		Velocity = CurrentFrame.velocity;
@@ -284,8 +301,7 @@ namespace SR
 			const DemoFrame &previous = Demo->Frames.at(i - 1);
 			const DemoFrame &frame = Demo->Frames.at(i);
 
-			playerState_tt ps;
-			std::memcpy(&ps, &frame.ps, sizeof(ps));
+			playerState_tt ps{ frame.ps };
 			ps.pm_type = PM_NORMAL;
 
 			pmove_tt pm = {};

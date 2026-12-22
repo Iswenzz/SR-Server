@@ -15,7 +15,7 @@ namespace SR
 	Demo::Demo(const std::string &id, const std::string &path)
 	{
 		ID = id;
-		Reader = CreateScope<CoD4::DM1::DemoReader>(path);
+		Reader = CreateScope<::CoD4::DM1::DemoReader>(path);
 
 		auto task = Async::Create(this);
 		Async::Submit([this, task] { Open(task); });
@@ -30,13 +30,15 @@ namespace SR
 	{
 		std::scoped_lock lock(DemoContainer::Mutex);
 		IsLoaded = false;
-		DemoFrame previousFrame = { 0 };
+		AsyncStatus status = AsyncStatus::Successful;
+		DemoFrame previousFrame;
+		previousFrame.entities = CreateRef<const DemoEntities>();
 
 		try
 		{
 			while (!task->IsCancelled() && Reader->Next())
 			{
-				DemoFrame frame = { 0 };
+				DemoFrame frame;
 
 				if (!CanParseSnapshot())
 					continue;
@@ -46,6 +48,7 @@ namespace SR
 				auto snapshot = Reader->GetCurrentSnapshot();
 				auto archive = Reader->GetCurrentFrame();
 				auto ps = snapshot.ps;
+				static_assert(sizeof(ps) == sizeof(playerState_tt));
 
 				frame.valid = snapshot.valid;
 				frame.chat = ProcessChat();
@@ -53,26 +56,31 @@ namespace SR
 				frame.fps = Reader->GetFPS();
 				if (RunStart < 0)
 					FindRunStart(ps, frame.time);
-				frame.ps = *reinterpret_cast<playerState_t *>(&ps);
 
+				auto state = *reinterpret_cast<playerState_tt *>(&ps);
 				if (archive.commandTime)
 				{
-					VectorCopy(archive.angles, frame.ps.viewangles);
-					VectorCopy(archive.velocity, frame.ps.velocity);
+					VectorCopy(archive.angles, state.viewangles);
+					VectorCopy(archive.velocity, state.velocity);
 				}
-				frame.velocity = GetVelocity(frame);
-				frame.playerName = Reader->GetPlayerName().netname;
-				frame.entities = previousFrame.entities;
+				frame.ps = state;
+				frame.velocity = GetVelocity(state);
 				frame.forwardmove = *reinterpret_cast<char *>(&ps.dofNearStart);
 				frame.rightmove = *reinterpret_cast<char *>(&ps.dofNearEnd);
 				frame.buttons = *reinterpret_cast<int *>(&ps.dofFarStart);
 
 				// Entities
+				Ref<DemoEntities> changed;
 				for (auto &ent : Reader->GetLastUpdatedEntities())
 				{
-					if (static_cast<int>(ent.eType) == ET_SCRIPTMOVER)
-						frame.entities[ent.number] = *reinterpret_cast<entityState_t *>(&ent);
+					if (static_cast<int>(ent.eType) != ET_SCRIPTMOVER)
+						continue;
+					if (!changed)
+						changed = CreateRef<DemoEntities>(*previousFrame.entities);
+					(*changed)[ent.number] = *reinterpret_cast<entityState_t *>(&ent);
 				}
+				frame.entities = changed ? changed : previousFrame.entities;
+
 				// Interpolate invalid packets
 				if (frame.valid)
 				{
@@ -84,12 +92,21 @@ namespace SR
 				Frames.push_back(frame);
 			}
 		}
-		catch (...)
+		catch (const std::bad_alloc &)
 		{
+			Frames = {};
+			status = AsyncStatus::Failure;
+			Log::WriteLine("^1[Demo] Out of memory loading {}", ID.c_str());
+		}
+		catch (const std::exception &e)
+		{
+			// What came before the damage still plays
+			status = AsyncStatus::Failure;
+			Log::WriteLine("^1[Demo] {} is damaged after {} frames: {}", ID.c_str(), Frames.size(), e.what());
 		}
 		Reader->Close();
 		IsLoaded = true;
-		task->Status = AsyncStatus::Successful;
+		task->Status = status;
 	}
 
 	void Demo::ReadDemoInformations()
@@ -120,7 +137,7 @@ namespace SR
 
 	// The run starts on the frame the mod's count up timer first shows, counting from after the recording began.
 	// The mods start it a server frame or two into the recording, depending on how the run began.
-	void Demo::FindRunStart(const CoD4::DM1::playerState_t &ps, int time)
+	void Demo::FindRunStart(const ::CoD4::DM1::playerState_t &ps, int time)
 	{
 		if (time > RunSearch)
 			return;
@@ -129,7 +146,7 @@ namespace SR
 		{
 			for (int i = 0; i < MAX_HUDELEMENTS; i++)
 			{
-				if (huds[i].type == CoD4::DM1::HE_TYPE_TENTHS_TIMER_UP
+				if (huds[i].type == ::CoD4::DM1::HE_TYPE_TENTHS_TIMER_UP
 					&& huds[i].time >= Reader->DemoFile->StartSnapshotTime)
 				{
 					RunStart = time;
@@ -147,21 +164,18 @@ namespace SR
 		return RunStart >= 0 ? -RunStart : -50;
 	}
 
-	int Demo::GetVelocity(DemoFrame &frame)
+	int Demo::GetVelocity(const playerState_tt &ps)
 	{
-		int frameVelocity = 0;
-		if (frame.ps.velocity[0] != 0 || frame.ps.velocity[1] != 0 || frame.ps.velocity[2] != 0)
-			frameVelocity =
-				sqrtl((frame.ps.velocity[0] * frame.ps.velocity[0]) + (frame.ps.velocity[1] * frame.ps.velocity[1]));
+		const int frameVelocity = std::sqrt(ps.velocity[0] * ps.velocity[0] + ps.velocity[1] * ps.velocity[1]);
 
 		hudelem_t velocityHud{};
 		for (int i = 0; i < MAX_HUDELEMENTS; i++)
 		{
-			if ((std::abs(frame.ps.hud.current[i].fontScale - 1.6) <= 0.05
-					|| std::abs(frame.ps.hud.current[i].fontScale - 1.8) <= 0.05)
-				&& frame.ps.hud.current[i].value > 0)
+			if ((std::abs(ps.hud.current[i].fontScale - 1.6) <= 0.05
+					|| std::abs(ps.hud.current[i].fontScale - 1.8) <= 0.05)
+				&& ps.hud.current[i].value > 0)
 			{
-				velocityHud = frame.ps.hud.current[i];
+				velocityHud = ps.hud.current[i];
 				break;
 			}
 		}
@@ -182,7 +196,6 @@ namespace SR
 
 			frame.ps = interpolateFrame.ps;
 			frame.buttons = interpolateFrame.buttons;
-			frame.entities = interpolateFrame.entities;
 			frame.forwardmove = std::lerp(validFrame.forwardmove, interpolateFrame.forwardmove, interpolate);
 			frame.rightmove = std::lerp(validFrame.rightmove, interpolateFrame.rightmove, interpolate);
 			frame.velocity = std::lerp(validFrame.velocity, interpolateFrame.velocity, interpolate);
@@ -232,13 +245,22 @@ namespace SR
 				frame.ps.viewangles[2] =
 					std::lerp(validFrame.ps.viewangles[2], interpolateFrame.ps.viewangles[2], interpolate);
 
-			for (auto &[number, interpolateEntity] : interpolateFrame.entities)
+			if (interpolateFrame.entities == validFrame.entities)
 			{
-				if (validFrame.entities.find(number) == validFrame.entities.end())
+				frame.entities = validFrame.entities;
+				continue;
+			}
+			auto entities = CreateRef<DemoEntities>(*interpolateFrame.entities);
+			frame.entities = entities;
+
+			for (auto &[number, interpolateEntity] : *interpolateFrame.entities)
+			{
+				const auto valid = validFrame.entities->find(number);
+				if (valid == validFrame.entities->end())
 					continue;
 
-				entityState_t &frameEntity = frame.entities[number];
-				entityState_t &validEntity = validFrame.entities[number];
+				entityState_t &frameEntity = (*entities)[number];
+				const entityState_t &validEntity = valid->second;
 				frameEntity = validEntity;
 
 				frameEntity.lerp.pos.trTime =
@@ -294,7 +316,7 @@ namespace SR
 
 	bool Demo::CanParseSnapshot()
 	{
-		if (Reader->DemoFile->CurrentMessageType != CoD4::DM1::MSGType::MSG_SNAPSHOT)
+		if (Reader->DemoFile->CurrentMessageType != ::CoD4::DM1::MSGType::MSG_SNAPSHOT)
 			return false;
 		if (!LastValidFrame && !Reader->GetCurrentSnapshot().valid)
 			return false;

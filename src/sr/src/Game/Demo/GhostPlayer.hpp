@@ -36,6 +36,7 @@ namespace SR
 		static inline cvar_t* LeadOffset = nullptr;
 		int Progress = 0;
 		int TrackTime = 0;
+		int SearchTime = 0;
 
 		bool Frame(const client_t* receiver, playerState_t& ps);
 		void Track();
