@@ -28,6 +28,7 @@ static field_t TTY_con;
 HANDLE hStdin = NULL;
 DWORD stdinOriginalMode = 0;
 DWORD stdinConsoleMode = 0;
+static volatile LONG quitRequested = 0;
 
 // This is somewhat of aduplicate of the graphical console history
 // But it's safer more modular to have our own here
@@ -143,6 +144,26 @@ field_t *Hist_Next(void)
 }
 
 /**
+ * @brief Ctrl+C runs the quit command on the main thread, a second one ends a server that does not get to it.
+ * @remarks The default handler calls ExitProcess from its own thread, which kills the workers while they hold locks:
+ * the process then never ends and the terminal keeps the console mode of the server.
+ * @param event - The control event.
+ * @return BOOL
+ */
+static BOOL WINAPI CON_CtrlHandler(DWORD event)
+{
+	if (InterlockedExchange(&quitRequested, 1) && (event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT))
+	{
+		SetConsoleMode(hStdin, stdinOriginalMode);
+		TerminateProcess(GetCurrentProcess(), 1);
+	}
+	// Windows ends the process once this returns, or after about 5 seconds
+	if (event != CTRL_C_EVENT && event != CTRL_BREAK_EVENT)
+		Sleep(INFINITE);
+	return TRUE;
+}
+
+/**
  * @brief Create console.
  */
 void CON_Init(void)
@@ -151,8 +172,9 @@ void CON_Init(void)
 	GetConsoleMode(hStdin, &stdinOriginalMode);
 
 	// Disable line buffering and echoing of input characters
-	stdinConsoleMode = stdinOriginalMode & ~(ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT);
+	stdinConsoleMode = (stdinOriginalMode & ~(ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT)) | ENABLE_PROCESSED_INPUT;
 	SetConsoleMode(hStdin, stdinConsoleMode);
+	SetConsoleCtrlHandler(CON_CtrlHandler, TRUE);
 
 	Field_Clear(&TTY_con);
 	ttycon_on = qtrue;
@@ -226,6 +248,9 @@ char *CON_Input(void)
 	// We use this when sending back commands
 	static char text[MAX_EDIT_LINE];
 	field_t *history;
+
+	if (InterlockedCompareExchange(&quitRequested, 2, 1) == 1)
+		return "quit";
 
 	if (ttycon_on)
 	{
