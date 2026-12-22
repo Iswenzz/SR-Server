@@ -415,7 +415,8 @@ namespace SR
 				break;
 
 			// Save entity for contact
-			PM_AddTouchEnt(pm, pm->ps->groundEntityNum);
+			if (trace.hitType == TRACE_HITTYPE_ENTITY)
+				PM_AddTouchEnt(pm, trace.hitId);
 			time_left -= time_left * trace.fraction;
 
 			if (numplanes >= MAX_CLIP_PLANES)

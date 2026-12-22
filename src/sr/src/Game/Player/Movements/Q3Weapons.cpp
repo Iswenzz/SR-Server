@@ -66,12 +66,13 @@ namespace SR
 		return -1;
 	}
 
-	// Whether PM_Weapon fired since the event sequence was at sequence.
+	// Whether PM_Weapon fired since the event sequence, which is a byte, was at sequence.
 	bool Q3Weapons::Fired(const playerState_tt* ps, int sequence)
 	{
-		for (int i = sequence; i < ps->eventSequence; i++)
+		const int count = std::min<int>(static_cast<int8_t>(ps->eventSequence - sequence), 4);
+		for (int i = 1; i <= count; i++)
 		{
-			const int event = ps->events[i & 3] & 0xFF;
+			const int event = ps->events[(ps->eventSequence - i) & 3] & 0xFF;
 			if (event == EV_FIRE_WEAPON || event == EV_FIRE_WEAPON_LASTSHOT)
 				return true;
 		}

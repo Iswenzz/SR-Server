@@ -155,6 +155,7 @@ namespace SR
 
 			if (trace.fraction == 1.0f)
 			{
+				BG_AnimScriptEvent(ps, pm->cmd.forwardmove < 0 ? ANIM_ET_JUMPBK : ANIM_ET_JUMP, 0, 1);
 				pml->almostGroundPlane = 0;
 			}
 			else
@@ -217,6 +218,7 @@ namespace SR
 			viewDip = (int)((fallHeight - 12.0f) / 26.0f * 4.0f + 4.0f);
 			if (viewDip > 24)
 				viewDip = 24;
+			BG_AnimScriptEvent(ps, ANIM_ET_LAND, 0, 1);
 		}
 		else
 		{
