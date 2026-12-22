@@ -59,6 +59,14 @@ namespace SR
 		RadioEnabled[clientNum] = false;
 	}
 
+	// Tracks whose load failed or was dropped by a map change, so playing them again loads them again.
+	void Voice::DropUnloaded()
+	{
+		if (Radio && !Radio->IsLoaded)
+			Radio = nullptr;
+		std::erase_if(Audios, [](const auto &audio) { return !audio.second->IsLoaded; });
+	}
+
 	void Voice::Shutdown()
 	{
 		Speex::Shutdown();

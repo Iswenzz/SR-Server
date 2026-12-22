@@ -45,6 +45,7 @@ namespace SR
 		static void Shutdown();
 		static void Frame();
 		static void ResetClient(int clientNum);
+		static void DropUnloaded();
 
 		static void Stream();
 		static void BroadcastVoice(gentity_t *talker, VoicePacket_t *packet);

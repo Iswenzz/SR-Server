@@ -49,8 +49,11 @@ namespace SR
 		Rate = fileInfo.hz;
 		Samples = fileInfo.samples;
 
-		Load(fileInfo.buffer, fileInfo.samples, fileInfo.channels, Rate);
+		const bool loaded = Load(task, fileInfo.buffer, fileInfo.samples, fileInfo.channels, Rate);
 		free(fileInfo.buffer);
+		if (!loaded)
+			return;
+
 		IsLoaded = true;
 		task->Status = AsyncStatus::Successful;
 	}

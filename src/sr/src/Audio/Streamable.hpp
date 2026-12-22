@@ -26,7 +26,7 @@ namespace SR
 		virtual void Open(const Ref<AsyncTask>& task) = 0;
 		virtual void Save(const std::string& path) = 0;
 
-		void Load(const short* pcm, size_t samples, int channels, int rate);
+		bool Load(const Ref<AsyncTask>& task, const short* pcm, size_t samples, int channels, int rate);
 		void Rewind();
 		bool IsStreamStart();
 		bool IsStreamEnd();

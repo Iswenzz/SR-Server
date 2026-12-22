@@ -43,7 +43,9 @@ namespace SR
 		Input.read(reinterpret_cast<char *>(pcm.data()), pcm.size() * sizeof(short));
 		pcm.resize(Input.gcount() / sizeof(short));
 
-		Load(pcm.data(), pcm.size(), header.numChannels, Rate);
+		if (!Load(task, pcm.data(), pcm.size(), header.numChannels, Rate))
+			return;
+
 		IsLoaded = true;
 		task->Status = AsyncStatus::Successful;
 	}
