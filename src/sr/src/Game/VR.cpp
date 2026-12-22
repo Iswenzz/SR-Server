@@ -7,6 +7,8 @@
 // body's yaw as shorts.
 #define VR_HEAD_ANGLES 3
 #define VR_HEADER_SIZE 11
+// Clients send one every 33 ms, and each is relayed to every other one.
+#define VR_MIN_INTERVAL 10
 
 namespace SR
 {
@@ -42,6 +44,10 @@ namespace SR
 			return;
 
 		VRState &state = States[num];
+		const unsigned int now = Sys_Milliseconds();
+		if (now - state.Received < VR_MIN_INTERVAL)
+			return;
+		state.Received = now;
 		state.Time = svs.time;
 		for (int i = 0; i < 3; i++)
 		{

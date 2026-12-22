@@ -14,6 +14,7 @@ namespace SR
 	struct VRState
 	{
 		int Time = 0;
+		unsigned int Received = 0;
 		vec3_t HeadAngles = {};
 	};
 

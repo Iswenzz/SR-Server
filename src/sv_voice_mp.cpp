@@ -1,6 +1,32 @@
 #include "q_shared.h"
 #include "server.h"
 #include "g_public.h"
+#include "sys_main.h"
+
+// A talker sends about 50 packets a second. Each one can cost an encode per listener.
+#define MAX_VOICE_PACKETS_PER_SECOND 150
+
+struct voiceBudget_t
+{
+	unsigned int start;
+	int packets;
+};
+
+static voiceBudget_t voiceBudgets[MAX_CLIENTS];
+
+// Whether the talker may still send a packet in the current second.
+static bool SV_TakeVoicePacket(client_t *cl)
+{
+	voiceBudget_t *budget = &voiceBudgets[cl - svs.clients];
+	const unsigned int now = Sys_Milliseconds();
+
+	if (now - budget->start >= 1000)
+	{
+		budget->start = now;
+		budget->packets = 0;
+	}
+	return ++budget->packets <= MAX_VOICE_PACKETS_PER_SECOND;
+}
 
 void SV_WriteClientVoiceData(msg_t *msg, client_s *client)
 {
@@ -91,8 +117,12 @@ extern "C"
 
 			for (packet = 0; packet < packetCount; ++packet)
 			{
+				if (!SV_TakeVoicePacket(cl))
+				{
+					return;
+				}
 				voicePacket.dataSize = MSG_ReadByte(msg);
-				if (voicePacket.dataSize <= 0 || voicePacket.dataSize > 256)
+				if (voicePacket.dataSize <= 0 || voicePacket.dataSize > MAX_VOICE_PACKET_DATA)
 				{
 					Com_Printf(CON_CHANNEL_SERVER, "Received invalid voice packet of size %i from %s\n",
 						voicePacket.dataSize, cl->name);
@@ -124,6 +154,10 @@ extern "C"
 			packetCount = MSG_ReadByte(msg);
 			for (packet = 0; packet < packetCount; ++packet)
 			{
+				if (!SV_TakeVoicePacket(cl))
+				{
+					return;
+				}
 				voicePacket.dataSize = MSG_ReadShort(msg);
 				if (voicePacket.dataSize <= 0 || voicePacket.dataSize > MAX_VOICE_PACKET_DATA)
 				{
