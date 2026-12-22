@@ -18,7 +18,19 @@ namespace SR
 		PMove = CreateScope<class PMove>(this);
 	}
 
+	// The script deletes the demo's camera, but its thread is gone by now.
 	void Player::Disconnect()
+	{
+		gentity_t *camera = DemoPlayer->Entity;
+		if (camera && camera->r.inuse && camera->classname == scr_const.script_origin)
+			G_FreeEntity(camera);
+
+		DemoPlayer->Stop();
+		Ghost->Stop();
+	}
+
+	// The engine is about to free every entity, the demo's camera and missiles with them.
+	void Player::Restart()
 	{
 		DemoPlayer->Stop();
 		Ghost->Stop();
@@ -82,6 +94,7 @@ namespace SR
 
 		DemoPlayer->Frame();
 		PMove->NotifyWeapons();
+		PMove->SyncJumpHeight();
 		RecordRewind();
 	}
 

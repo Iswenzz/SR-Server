@@ -28,6 +28,8 @@ namespace SR
 		// Until when the ball passes through the others, as everyone starts a round on the same spot.
 		int BumpFrom = 0;
 		bool BallSolid = true;
+		// The jump height the client was last told, to predict with
+		float SentJumpHeight = -1;
 
 		PMove(class Player *player);
 		virtual ~PMove();
@@ -50,6 +52,7 @@ namespace SR
 		void Weapon(pmove_t *pm, pml_t *pml);
 		static void StockWeapon(pmove_t *pm, pml_t *pml);
 		void NotifyWeapons();
+		void SyncJumpHeight();
 		bool WalkMove(pmove_t *pm, pml_t *pml);
 		bool AirMove(pmove_t *pm, pml_t *pml);
 		void Bump();

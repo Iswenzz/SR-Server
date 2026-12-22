@@ -18,6 +18,7 @@ namespace SR
 		Log::WriteLine("^5[Server] Spawn server");
 
 		Async::Shutdown();
+		Voice::DropUnloaded();
 		Async::Initialize();
 
 		Player::List = {};
@@ -25,10 +26,17 @@ namespace SR
 		Layout::Restart();
 		Q3WeaponWorld::Reset();
 		DemoContainer::Demos.clear();
+		Map::Restart();
 	}
 
 	void Server::Restart()
 	{
+		for (const auto& player : Player::List)
+		{
+			if (player)
+				player->Restart();
+		}
+		Q3WeaponWorld::Reset();
 		Map::Restart();
 	}
 

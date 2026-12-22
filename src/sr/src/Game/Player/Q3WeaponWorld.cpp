@@ -58,8 +58,8 @@ namespace SR
 		}
 	}
 
-	// Ends the missiles the simulation no longer has, starts the trails of the ones spawned last frame, and forgets
-	// the impacts the engine has freed.
+	// Ends the missiles the simulation no longer has or, for a shooter who stopped sending commands, should have
+	// ended by now, starts the trails of the ones spawned last frame, and forgets the impacts the engine has freed.
 	void Q3WeaponWorld::Frame()
 	{
 		for (Q3WeaponVisual &visual : Visuals)
@@ -71,7 +71,7 @@ namespace SR
 				const Q3Projectile &projectile = state->projectiles[i];
 				alive |= projectile.weapon == visual.weapon && projectile.trTime == visual.trTime;
 			}
-			if (!alive)
+			if (!alive || level.time - visual.spawnTime > Q3Weapons::Defs[visual.weapon].lifetime)
 			{
 				Free(visual);
 				continue;
@@ -104,7 +104,7 @@ namespace SR
 		std::erase_if(Visuals, [](const Q3WeaponVisual &visual) { return !visual.ent; });
 	}
 
-	// The engine frees every entity on a map change.
+	// The engine frees every entity on a map change and on a restart.
 	void Q3WeaponWorld::Reset()
 	{
 		Visuals.clear();
@@ -150,6 +150,9 @@ namespace SR
 		const bool cpm = player && player->PMove->IsQ3Cpm();
 
 		gentity_t *ent = G_Spawn();
+		const unsigned int classname = SL_GetString("q3_missile", 0);
+		Scr_SetString(&ent->classname, classname);
+		SL_RemoveRefToString(classname);
 		ent->s.eType = ET_GENERAL;
 		ent->r.contents = 0;
 		ent->r.svFlags |= 0x8; // broadcast: the server never moves it, so its PVS origin would go stale

@@ -92,6 +92,7 @@ namespace SR
 
 		void Initialize();
 		void Disconnect();
+		void Restart();
 		void Spawn();
 
 		void CalculateFrame(int time);

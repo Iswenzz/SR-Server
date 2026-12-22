@@ -182,6 +182,17 @@ namespace SR
 		WeaponEvents->clear();
 	}
 
+	// The jump height is a server value per player but a plain dvar to the client. The spawn sets it more than once,
+	// so only what a server frame ends with is sent.
+	void PMove::SyncJumpHeight()
+	{
+		if (Player->cl->jumpHeight == SentJumpHeight)
+			return;
+
+		SentJumpHeight = Player->cl->jumpHeight;
+		SV_SendServerCommandNoLoss(Player->cl, "v jump_height \"%g\"", SentJumpHeight);
+	}
+
 	bool PMove::WalkMove(pmove_t *pm, pml_t *pml)
 	{
 		switch (GetMovementMode())
