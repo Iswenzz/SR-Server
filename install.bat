@@ -22,24 +22,31 @@ echo [+] SR
 cd src\sr
 mkdir build
 cd build
-cmake .. --preset windows
-cmake --build . --target install
+cmake .. --preset windows || goto failed
+cmake --build . --target install || goto failed
 cd %ROOT%
 
 :: CoD4x
 echo [+] CoD4x
-mingw32-make
+mingw32-make || goto failed
 
 :: gsclib
 echo [+] gsclib
 cd plugins\gsclib
 mkdir build
 cd build
-cmake .. --preset windows
-cmake --build .
+cmake .. --preset windows || goto failed
+cmake --build . || goto failed
 cd %ROOT%
 
 :: Install
 echo [+] Install
-copy /v bin\cod4x18_dedrun.exe "D:\Dev\CoD4\SDK"
-copy /v bin\gsclib.dll "D:\Dev\CoD4\SDK\plugins"
+copy /v bin\cod4x18_dedrun.exe "D:\Dev\CoD4\SDK" || goto failed
+copy /v bin\gsclib.dll "D:\Dev\CoD4\SDK\plugins" || goto failed
+exit /b 0
+
+:: Going on would install the binaries of an older build.
+:failed
+cd %ROOT%
+echo [-] Failed
+exit /b 1

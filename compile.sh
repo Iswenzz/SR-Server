@@ -1,4 +1,6 @@
 #!/bin/bash
+# A failed step would otherwise go on to install the binaries of an older build.
+set -e
 ROOT="$(pwd)"
 CC=gcc
 CXX=g++
@@ -15,7 +17,7 @@ cmake --build src/sr/build --target install
 
 # CoD4x
 echo -e "[+] CoD4x"
-rm bin/cod4x18_dedrun
+rm -f bin/cod4x18_dedrun
 make
 
 # gsclib

@@ -1,15 +1,17 @@
 #!/bin/bash
+# A failed step would otherwise go on to install the binaries of an older build.
+set -e
 ROOT="$(pwd)"
 CC=gcc
 CXX=g++
 
 # Clean
 echo -e "[+] Clean"
-make clean
-rm bin/cod4x18_dedrun
-rm bin/gsclib.so
-rm -r src/sr/build
-rm -r plugins/gsclib/build
+make clean || true
+rm -f bin/cod4x18_dedrun
+rm -f bin/gsclib.so
+rm -rf src/sr/build
+rm -rf plugins/gsclib/build
 
 # API
 echo -e "[+] API"
