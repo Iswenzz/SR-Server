@@ -1344,13 +1344,7 @@ G_SpawnItem:
 G_SpawnItem_60:
 	mov [esp], edi
 	call BG_GetWeaponDef
-	mov edx, ebx
-	lea ecx, [ebx+0x7f]
-	cmp ebx, 0xffffffff
-	cmovle edx, ecx
-	sar edx, 0x7
-	movzx edx, dl
-	mov eax, [eax+edx*4+0x2bc]
+	mov eax, [eax+0x2bc]
 	test eax, eax
 	jz G_SpawnItem_20
 	mov [esp], eax
@@ -1468,7 +1462,8 @@ G_RegisterWeapon_70:
 	jnz G_RegisterWeapon_20
 	mov ebx, edx
 G_RegisterWeapon_90:
-	mov esi, 0x10
+	; Only the first world model takes one of the 512 model slots: the clients draw the skins from their weapon files
+	mov esi, 0x1
 	jmp G_RegisterWeapon_30
 G_RegisterWeapon_50:
 	add ebx, 0x4
@@ -2349,13 +2344,7 @@ Drop_Item_160:
 	mov [edi+0x8c], edx
 	mov [esp], esi
 	call BG_GetWeaponDef
-	mov edx, [ebp-0x174]
-	lea ecx, [edx+0x7f]
-	cmp edx, 0xffffffff
-	cmovle edx, ecx
-	sar edx, 0x7
-	movzx edx, dl
-	mov eax, [eax+edx*4+0x2bc]
+	mov eax, [eax+0x2bc]
 	test eax, eax
 	jz Drop_Item_140
 	mov [esp], eax
