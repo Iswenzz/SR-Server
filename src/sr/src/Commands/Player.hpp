@@ -14,6 +14,7 @@ namespace SR
 		static void GetViewHeightLerpTime(scr_entref_t num);
 		static void GetWeaponState(scr_entref_t num);
 		static void HidePreviewPlayer(scr_entref_t num);
+		static void InspectWeapon(scr_entref_t num);
 		static void LoadState(scr_entref_t num);
 		static void ProximityEnable(scr_entref_t num);
 		static void RadioEnable(scr_entref_t num);

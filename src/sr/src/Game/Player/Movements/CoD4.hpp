@@ -190,6 +190,20 @@ enum weaponstate_t
 	WEAPON_FIRING = 0x5,
 };
 
+// playerState_t::weapAnim, without its toggle bit.
+enum weapAnim_t
+{
+	WEAPANIM_IDLE = 0,
+	WEAPANIM_FORCE_IDLE = 1,
+	WEAPANIM_EMPTY_RAISE = 22,
+};
+
+// WeaponDef::szXAnims.
+enum weaponXAnim_t
+{
+	WEAPON_XANIM_EMPTY_RAISE = 20,
+};
+
 enum pmType_t
 {
 	PM_NORMAL = 0x0,

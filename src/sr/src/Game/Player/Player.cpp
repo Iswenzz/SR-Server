@@ -99,6 +99,41 @@ namespace SR
 		PMove->NotifyWeapons();
 		PMove->SyncJumpHeight();
 		RecordRewind();
+		UpdateInspect();
+	}
+
+	// The CS2 weapons have their inspect as the empty raise. Only the animation changes: the weapon stays ready,
+	// so a shot, a reload or a switch replaces it.
+	bool Player::InspectWeapon()
+	{
+		const WeaponDef *def = ps->weapon ? BG_GetWeaponDef(ps->weapon) : nullptr;
+		if (!def || ps->pm_type >= PM_SPECTATOR || ps->weaponstate != WEAPON_READY || ps->fWeaponPosFrac > 0)
+			return false;
+
+		const char *anim = def->szXAnims[WEAPON_XANIM_EMPTY_RAISE];
+		if (!anim || !std::string_view(anim).ends_with("_inspect"))
+			return false;
+
+		ps->weapAnim = WEAPANIM_EMPTY_RAISE | (~ps->weapAnim & PLAYER_WEAPANIM_TOGGLE);
+		InspectEnd = level.time + def->iEmptyRaiseTime;
+		return true;
+	}
+
+	// Aiming cuts the animation short, otherwise it goes back to idle at its end.
+	void Player::UpdateInspect()
+	{
+		if (!InspectEnd)
+			return;
+
+		const bool playing = (ps->weapAnim & ~PLAYER_WEAPANIM_TOGGLE) == WEAPANIM_EMPTY_RAISE
+			&& ps->weaponstate == WEAPON_READY;
+		const bool aiming = ps->fWeaponPosFrac > 0;
+		if (playing && !aiming && level.time < InspectEnd)
+			return;
+
+		if (playing)
+			ps->weapAnim = (aiming ? WEAPANIM_FORCE_IDLE : WEAPANIM_IDLE) | (~ps->weapAnim & PLAYER_WEAPANIM_TOGGLE);
+		InspectEnd = 0;
 	}
 
 	void Player::VoiceChat()

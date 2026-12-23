@@ -13,6 +13,7 @@ namespace SR
 		Scr_AddMethod("getviewheightlerptime", GetViewHeightLerpTime, qfalse);
 		Scr_AddMethod("drawsq3weapons", DrawsQ3Weapons, qfalse);
 		Scr_AddMethod("hidepreviewplayer", HidePreviewPlayer, qfalse);
+		Scr_AddMethod("inspectweapon", InspectWeapon, qfalse);
 		Scr_AddMethod("loadstate", LoadState, qfalse);
 		Scr_AddMethod("proximityenable", ProximityEnable, qfalse);
 		Scr_AddMethod("radioenable", RadioEnable, qfalse);
@@ -191,6 +192,19 @@ namespace SR
 			return;
 		}
 		Scr_AddInt(player->ps->damageTimer);
+	}
+
+	// False when the weapon has no inspect animation or is busy.
+	void PlayerCommands::InspectWeapon(scr_entref_t num)
+	{
+		Ref<Player> player = Player::Get(num.entnum);
+
+		if (!player)
+		{
+			Scr_ObjectError("Player not found.\n");
+			return;
+		}
+		Scr_AddBool(player->InspectWeapon());
 	}
 
 	void PlayerCommands::GetWeaponState(scr_entref_t num)
