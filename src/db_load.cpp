@@ -1444,6 +1444,12 @@ void __cdecl DB_LoadXFileData(byte *pos, int count)
 			}
 			return false;
 		}
+		// Announced without being loaded, see DB_ReferencedFastFiles
+		if (Q_stricmp(zoneName, "localized_common_mp") == 0)
+		{
+			Com_sprintf(opath, maxlen, "%s.ff", zonePath);
+			return true;
+		}
 		return false;
 	}
 
@@ -2038,6 +2044,15 @@ void __cdecl DB_LoadXFileData(byte *pos, int count)
 			Q_strncat(g_zoneNameList, maxsize, " usermaps/");
 			Q_strncat(g_zoneNameList, maxsize, zone->zoneinfo.name);
 			Q_strncat(g_zoneNameList, maxsize, "_load");
+		}
+		// The server never loads this one, but clients must download the mod's copy
+		if (fs_gameDirVar->string && fs_gameDirVar->string[0]
+			&& (filesize = DB_FileSize("localized_common_mp", 1)))
+		{
+			Com_sprintf(checkSum, sizeof(checkSum), " %u", filesize);
+			Q_strncat(g_zoneSumList, maxsize, checkSum);
+			Com_sprintf(fileName, sizeof(fileName), " %s/localized_common_mp", fs_gameDirVar->string);
+			Q_strncat(g_zoneNameList, maxsize, fileName);
 		}
 		Com_sprintf(checkSum, sizeof(checkSum), " %u", 496286);
 		Q_strncat(g_zoneSumList, maxsize, checkSum);
