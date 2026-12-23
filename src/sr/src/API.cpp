@@ -176,12 +176,18 @@ void SR_DemoFrame(client_t *cl)
 	GhostPlayer::State(cl);
 }
 
-// The ghost of the player a snapshot shows, as the entity and the client of the slot returned; -1 without one.
+// The receiver's preview, or else the ghost of the player a snapshot shows, as the entity and the client of the slot
+// returned; -1 without one.
 int SR_Ghost(int receiverNum, int viewedNum, entityState_t *entity, clientState_t *client)
 {
 	const auto &player = Player::Get(viewedNum);
 	if (!player || receiverNum < 0 || receiverNum >= MAX_CLIENTS)
 		return -1;
+
+	const auto &receiver = Player::Get(receiverNum);
+	const int slot = receiver ? receiver->Preview.Snapshot(entity, client) : -1;
+	if (slot >= 0)
+		return slot;
 	return player->Ghost->Snapshot(&svs.clients[receiverNum], entity, client);
 }
 

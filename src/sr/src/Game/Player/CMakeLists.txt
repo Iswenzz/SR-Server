@@ -5,5 +5,7 @@ target_sources(SR PRIVATE
 	Player.cpp
 	PMove.hpp
 	PMove.cpp
+	PreviewPlayer.hpp
+	PreviewPlayer.cpp
 	Q3WeaponWorld.hpp
 	Q3WeaponWorld.cpp)

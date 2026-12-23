@@ -288,7 +288,9 @@ namespace SR
 
 		const clientSnapshot_t *frame = &cl->frames[cl->netchan.outgoingSequence & PACKET_MASK];
 		const auto &player = Player::Get(frame->ps.clientNum);
-		if (player)
+		const auto &receiver = Player::Get(cl - svs.clients);
+		// A preview has the slot instead
+		if (player && !(receiver && receiver->Preview.ModelIndex))
 			player->Ghost->Send(cl);
 	}
 }

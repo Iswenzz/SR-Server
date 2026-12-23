@@ -12,6 +12,7 @@ namespace SR
 		Scr_AddMethod("getviewheightlerptarget", GetViewHeightLerpTarget, qfalse);
 		Scr_AddMethod("getviewheightlerptime", GetViewHeightLerpTime, qfalse);
 		Scr_AddMethod("drawsq3weapons", DrawsQ3Weapons, qfalse);
+		Scr_AddMethod("hidepreviewplayer", HidePreviewPlayer, qfalse);
 		Scr_AddMethod("loadstate", LoadState, qfalse);
 		Scr_AddMethod("proximityenable", ProximityEnable, qfalse);
 		Scr_AddMethod("radioenable", RadioEnable, qfalse);
@@ -20,6 +21,7 @@ namespace SR
 		Scr_AddMethod("setballsolid", SetBallSolid, qfalse);
 		Scr_AddMethod("setjumporigin", SetJumpOrigin, qfalse);
 		Scr_AddMethod("setq3weapons", SetQ3Weapons, qfalse);
+		Scr_AddMethod("showpreviewplayer", ShowPreviewPlayer, qfalse);
 		Scr_AddMethod("surfaceflags", SurfaceFlags, qfalse);
 		Scr_AddMethod("voicechatbuttonpressed", VoiceChatButtonPressed, qfalse);
 		Scr_AddMethod("weaponstate", GetWeaponState, qfalse);
@@ -48,6 +50,41 @@ namespace SR
 			return;
 		}
 		Scr_AddBool(Utils::ClientVersion(num.entnum, 1, 10, 0));
+	}
+
+	// A turning player model that only this player sees. False when it can not be shown.
+	void PlayerCommands::ShowPreviewPlayer(scr_entref_t num)
+	{
+		CHECK_PARAMS(5, "Usage: ShowPreviewPlayer(<model>, <origin>, <yaw>, <weapon>, <animation>)\n");
+
+		Ref<Player> player = Player::Get(num.entnum);
+		std::string model = Scr_GetString(0);
+		vec3_t origin;
+		Scr_GetVector(1, origin);
+		float yaw = Scr_GetFloat(2);
+		std::string weapon = Scr_GetString(3);
+		std::string animation = Scr_GetString(4);
+
+		if (!player)
+		{
+			Scr_ObjectError("Player not found.\n");
+			return;
+		}
+		Scr_AddBool(player->Preview.Show(model, origin, yaw, weapon, animation));
+	}
+
+	void PlayerCommands::HidePreviewPlayer(scr_entref_t num)
+	{
+		CHECK_PARAMS(0, "Usage: HidePreviewPlayer()\n");
+
+		Ref<Player> player = Player::Get(num.entnum);
+
+		if (!player)
+		{
+			Scr_ObjectError("Player not found.\n");
+			return;
+		}
+		player->Preview.Hide();
 	}
 
 	void PlayerCommands::SurfaceFlags(scr_entref_t num)

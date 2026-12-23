@@ -1,5 +1,6 @@
 #pragma once
 #include "PMove.hpp"
+#include "PreviewPlayer.hpp"
 
 #include "Game/Demo/DemoPlayer.hpp"
 #include "Game/Demo/GhostPlayer.hpp"
@@ -74,6 +75,7 @@ namespace SR
 		Scope<class PMove> PMove;
 		Scope<class DemoPlayer> DemoPlayer;
 		Scope<GhostPlayer> Ghost;
+		PreviewPlayer Preview;
 		int SurfaceFlags = 0;
 		bool Q3HitPlayers = false;
 		bool Q3ShowOthers = false;

@@ -27,6 +27,7 @@ namespace SR
 
 		DemoPlayer->Stop();
 		Ghost->Stop();
+		Preview.Hide();
 	}
 
 	// The engine is about to free every entity, the demo's camera and missiles with them.
@@ -34,6 +35,7 @@ namespace SR
 	{
 		DemoPlayer->Stop();
 		Ghost->Stop();
+		Preview.Hide();
 	}
 
 	// A rewind never reaches back across a respawn, and neither does a ghost's run.
@@ -41,6 +43,7 @@ namespace SR
 	{
 		PMove->Initialize();
 		Ghost->Stop();
+		Preview.Hide();
 
 		RewindIndex = 0;
 		RewindCount = 0;
