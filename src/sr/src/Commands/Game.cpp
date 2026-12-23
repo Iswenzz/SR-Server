@@ -4,6 +4,14 @@
 #include "Audio/Voice.hpp"
 #include "Audio/WAV.hpp"
 
+IZ_C
+{
+	int G_ModelIndex(const char *name);
+}
+
+#define CS_EFFECT_NAMES 0x63E
+#define CS_EFFECT_NAMES_MAX 0x64
+
 namespace SR
 {
 	void GameCommands::Register()
@@ -11,6 +19,8 @@ namespace SR
 		Scr_AddFunction("legacyweapon", LegacyWeapon, qfalse);
 		Scr_AddFunction("isprecached", IsPrecached, qfalse);
 		Scr_AddFunction("radioplay", RadioPlay, qfalse);
+		Scr_AddFunction("registerfx", RegisterFx, qfalse);
+		Scr_AddFunction("registermodel", RegisterModel, qfalse);
 		Scr_AddFunction("soundalias", SoundAlias, qfalse);
 	}
 
@@ -86,6 +96,52 @@ namespace SR
 		Voice::Radio = file;
 
 		Log::WriteLine("^5[Radio] Playing {}", name.c_str());
+	}
+
+	// Like loadFx, but also while the map runs and undefined when the map left no slot for it.
+	void GameCommands::RegisterFx()
+	{
+		CHECK_PARAMS(1, "Usage: RegisterFx(<name>)");
+
+		const char *name = Scr_GetString(0);
+
+		for (int i = 1; i < CS_EFFECT_NAMES_MAX; i++)
+		{
+			char effect[MAX_QPATH];
+			SV_GetConfigstring(CS_EFFECT_NAMES + i, effect, sizeof(effect));
+
+			if (!effect[0] || !Q_stricmp(effect, name))
+			{
+				Scr_AddInt(G_FindConfigstringIndex(name, CS_EFFECT_NAMES, CS_EFFECT_NAMES_MAX, qtrue, "effect"));
+				return;
+			}
+		}
+	}
+
+	// Like precacheModel, but also while the map runs and false when the map left no slot for it.
+	void GameCommands::RegisterModel()
+	{
+		CHECK_PARAMS(1, "Usage: RegisterModel(<name>)");
+
+		const char *name = Scr_GetString(0);
+
+		for (int i = 1; i < MAX_MODELS; i++)
+		{
+			char model[MAX_QPATH];
+			SV_GetConfigstring(CS_MODELS + i, model, sizeof(model));
+
+			if (!model[0] || !Q_stricmp(model, name))
+			{
+				const int initializing = level.initializing;
+				level.initializing = 1;
+				G_ModelIndex(name);
+				level.initializing = initializing;
+
+				Scr_AddBool(true);
+				return;
+			}
+		}
+		Scr_AddBool(false);
 	}
 
 	void GameCommands::SoundAlias()

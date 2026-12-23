@@ -10,6 +10,8 @@ namespace SR
 		static void IsPrecached();
 		static void LegacyWeapon();
 		static void RadioPlay();
+		static void RegisterFx();
+		static void RegisterModel();
 		static void SoundAlias();
 	};
 }
