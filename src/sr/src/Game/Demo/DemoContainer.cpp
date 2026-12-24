@@ -48,7 +48,8 @@ namespace SR
 			{
 				if (!found->second->IsLoaded)
 					return 2;
-				Demos.erase(id);
+				Release(found->second);
+				Demos.erase(found);
 			}
 			const auto demoPath = demos.at(0);
 			std::error_code error;
@@ -58,5 +59,12 @@ namespace SR
 			return 1;
 		}
 		return 0;
+	}
+
+	// Freeing a long demo takes a good part of a server frame, so a worker does it.
+	void DemoContainer::Release(Ref<Demo> &demo)
+	{
+		if (demo)
+			Async::Submit([released = std::move(demo)] {});
 	}
 }

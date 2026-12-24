@@ -1,5 +1,7 @@
 #include "DemoPlayer.hpp"
 
+#include "DemoContainer.hpp"
+
 #include "Game/Player/Movements/Q3Weapons.hpp"
 #include "Game/Player/PMove.hpp"
 #include "Game/Player/Q3WeaponWorld.hpp"
@@ -21,6 +23,7 @@ namespace SR
 	// An empty name is the one recorded in the demo.
 	void DemoPlayer::Play(const Ref<class Demo> &demo, const std::string &name)
 	{
+		DemoContainer::Release(Demo);
 		Demo = demo;
 		Name = name.empty() ? demo->PlayerName : name;
 		CurrentFrame = demo->Frames.front();
@@ -53,7 +56,7 @@ namespace SR
 			}
 		}
 		Player->cl->deltaMessage = 0;
-		Demo.reset();
+		DemoContainer::Release(Demo);
 		Entity = nullptr;
 		HasFrame = false;
 		*Weapons = {};

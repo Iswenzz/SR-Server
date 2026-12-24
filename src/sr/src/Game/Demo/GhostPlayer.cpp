@@ -1,5 +1,7 @@
 #include "GhostPlayer.hpp"
 
+#include "DemoContainer.hpp"
+
 #include "Game/Player/Player.hpp"
 #include "Utils/Utils.hpp"
 
@@ -41,6 +43,7 @@ namespace SR
 	// The record time is the demo's finishing time, zero when unknown.
 	void GhostPlayer::Play(const Ref<class Demo> &demo, const std::string &name, int runTime, int recordTime)
 	{
+		DemoContainer::Release(Demo);
 		Demo = demo;
 		Name = name.empty() ? demo->PlayerName : name;
 		StartTime = svs.time - runTime;
@@ -88,7 +91,7 @@ namespace SR
 
 	void GhostPlayer::Stop()
 	{
-		Demo.reset();
+		DemoContainer::Release(Demo);
 		Weapons.clear();
 	}
 

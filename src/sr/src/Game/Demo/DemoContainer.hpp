@@ -15,5 +15,6 @@ namespace SR
 		static void RegisterDemoFolder(const std::filesystem::path &path);
 		static int RegisterSpeedrunDemo(const std::string &map, const std::string &playerId, const std::string &run,
 			const std::string &mode, const std::string &way);
+		static void Release(Ref<Demo> &demo);
 	};
 }

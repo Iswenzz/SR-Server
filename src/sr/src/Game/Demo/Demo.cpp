@@ -10,6 +10,9 @@ namespace SR
 	{
 		// How far into a demo its run timer is looked for, so a later run's timer is never taken for it.
 		constexpr int RunSearch = 1000;
+
+		// BG_EvaluateTrajectory ends the map for everyone on a type above this.
+		constexpr unsigned int LastTrajectory = 11;
 	}
 
 	Demo::Demo(const std::string &id, const std::string &path)
@@ -75,6 +78,9 @@ namespace SR
 				{
 					if (static_cast<int>(ent.eType) != ET_SCRIPTMOVER)
 						continue;
+					if (static_cast<unsigned int>(ent.lerp.pos.trType) > LastTrajectory
+						|| static_cast<unsigned int>(ent.lerp.apos.trType) > LastTrajectory)
+						continue;
 					if (!changed)
 						changed = CreateRef<DemoEntities>(*previousFrame.entities);
 					(*changed)[ent.number] = *reinterpret_cast<entityState_t *>(&ent);
@@ -91,6 +97,8 @@ namespace SR
 				previousFrame = frame;
 				Frames.push_back(frame);
 			}
+			if (!task->IsCancelled() && !Reader->IsEOF())
+				throw std::runtime_error("the rest cannot be read");
 		}
 		catch (const std::bad_alloc &)
 		{
