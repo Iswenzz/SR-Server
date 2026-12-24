@@ -2907,10 +2907,12 @@ void __cdecl DB_UnloadXZoneInternal(unsigned int zoneIndex, bool createDefault)
 				}
 				*pAssetEntryIndex = assetEntry->nextHash;
 				DB_FreeXAssetEntry(assetEntry);
-				if (*g_defaultAssetName[asset.type])
+				// The default string is in localized_common_mp, which a dedicated server never loads. A string that is
+				// gone is no error for the lookup either.
+				if (*g_defaultAssetName[asset.type] && asset.type != ASSET_TYPE_LOCALIZE_ENTRY)
 				{
 					Sys_LeaveCriticalSection(CRITSECT_DBHASH);
-					Sys_Error("Could not load default asset for asset type '%s'", (&g_assetNames)[asset.type]);
+					Sys_Error("Could not load default asset for asset type '%s'", DB_GetXAssetTypeName(asset.type));
 				}
 			}
 			else
