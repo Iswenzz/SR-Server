@@ -51,6 +51,7 @@ cvar_t* com_timescale;
 cvar_t* com_fixedtime;
 cvar_t* com_maxFrameTime;
 cvar_t* com_animCheck;
+cvar_t* com_frameStats;
 cvar_t* useFastFile;
 cvar_t* com_developer;
 cvar_t* com_developer_script;
@@ -407,6 +408,87 @@ void Com_Quit_f(void)
 	Sys_Quit();
 }
 
+// Eight buckets for each power of two microseconds, so a percentile is at most an eighth too high.
+#define FRAMESTATS_BUCKETS 256
+
+typedef struct
+{
+	const char* name;
+	unsigned int limit;
+	unsigned int buckets[FRAMESTATS_BUCKETS];
+	unsigned int count;
+	unsigned int over;
+	unsigned int max;
+} frameStats_t;
+
+// The work is what the main thread did for a server frame, without its sleep and the packets that ended it. The gap is
+// the time from the start of one server frame to the next with everything in it, which is what the players feel.
+static frameStats_t frameWork = { "work", 50 };
+static frameStats_t frameGap = { "gap", 100 };
+static unsigned int framePending;
+static unsigned long long frameLast;
+
+static void Com_FrameStatsAdd(frameStats_t* stats, unsigned int usec)
+{
+	const int shift = usec < 16 ? 0 : 28 - __builtin_clz(usec);
+
+	stats->buckets[shift * 8 + (usec >> shift)]++;
+	stats->count++;
+	if (usec > stats->limit * 1000)
+		stats->over++;
+	if (usec > stats->max)
+		stats->max = usec;
+}
+
+static float Com_FrameStatsPercentile(const frameStats_t* stats, float percent)
+{
+	const unsigned int rank = stats->count * (percent / 100);
+	unsigned int seen = 0;
+	int i;
+
+	for (i = 0; i < FRAMESTATS_BUCKETS; i++)
+	{
+		seen += stats->buckets[i];
+		if (seen > rank)
+			break;
+	}
+	const int shift = i < 16 ? 0 : i / 8 - 1;
+	const unsigned int top = (i - shift * 8 + 1) << shift;
+	return (top < stats->max ? top : stats->max) / 1000.0f;
+}
+
+// Prints the times since the last reset, in milliseconds.
+static void Com_FrameStats_f(void)
+{
+	frameStats_t* all[] = { &frameWork, &frameGap };
+	int i;
+
+	for (i = 0; i < ARRAY_COUNT(all); i++)
+	{
+		if (Cmd_Argc() > 1)
+		{
+			memset(all[i]->buckets, 0, sizeof(all[i]->buckets));
+			all[i]->count = all[i]->over = all[i]->max = 0;
+			frameLast = 0;
+			continue;
+		}
+		Com_Printf(CON_CHANNEL_SYSTEM,
+			"framestats %s: frames %u median %.3f p99 %.3f p99.9 %.3f max %.3f over %u ms %u\n", all[i]->name,
+			all[i]->count, Com_FrameStatsPercentile(all[i], 50), Com_FrameStatsPercentile(all[i], 99),
+			Com_FrameStatsPercentile(all[i], 99.9f), all[i]->max / 1000.0f, all[i]->limit, all[i]->over);
+	}
+}
+
+static void Com_FrameStatsEnd(void)
+{
+	Com_FrameStatsAdd(&frameWork, framePending + (unsigned int)(Sys_MicrosecondsLong() - com_uFrameTime));
+	framePending = 0;
+
+	if (frameLast)
+		Com_FrameStatsAdd(&frameGap, com_uFrameTime - frameLast);
+	frameLast = com_uFrameTime;
+}
+
 static void Com_InitCvars(void)
 {
 	static const char* dedicatedEnum[] = { "listen server", "dedicated LAN server", "dedicated internet server", NULL };
@@ -422,6 +504,7 @@ static void Com_InitCvars(void)
 	com_maxFrameTime = Cvar_RegisterInt("com_maxFrameTime", 100, 50, 1000, 0,
 		"Time slows down if a frame takes longer than this many milliseconds");
 	com_animCheck = Cvar_RegisterBool("com_animCheck", qfalse, 0, "Check anim tree");
+	com_frameStats = Cvar_RegisterBool("com_frameStats", qfalse, 0, "Time each server frame, see the framestats command");
 	s = va("%s %s %s build %i %s", GAME_STRING, Q3_VERSION, PLATFORM_STRING, Sys_GetBuild(), __DATE__);
 
 	com_version = Cvar_RegisterString("version", s, CVAR_ROM | CVAR_SERVERINFO, "Game version");
@@ -514,6 +597,7 @@ void Com_Init(char* commandLine)
 	}
 	Cmd_AddCommand("quit", Com_Quit_f);
 	Cmd_AddCommand("writeconfig", Com_WriteConfig_f);
+	Cmd_AddCommand("framestats", Com_FrameStats_f);
 
 	Com_UpdateRealtime();
 	PMem_Init();
@@ -761,8 +845,15 @@ __optimize3 void Com_Frame(void)
 		timeBeforeServer = Sys_Milliseconds();
 	}
 #endif
+	const unsigned long long eventsEnd = com_frameStats->boolean ? Sys_MicrosecondsLong() : 0;
+
 	if (!SV_Frame(usec))
+	{
+		// The rest of this pass was sleep.
+		if (eventsEnd)
+			framePending += (unsigned int)(eventsEnd - com_uFrameTime);
 		return;
+	}
 
 	PHandler_Event(PLUGINS_ONFRAME);
 
@@ -822,6 +913,9 @@ __optimize3 void Com_Frame(void)
 	com_frameNumber++;
 	Com_WriteConfiguration();
 	Com_UpdateRealtime();
+
+	if (com_frameStats->boolean && com_sv_running->boolean)
+		Com_FrameStatsEnd();
 
 	/* Invokes Com_Error if needed */
 	Sys_EnterCriticalSection(CRITSECT_COM_ERROR);
