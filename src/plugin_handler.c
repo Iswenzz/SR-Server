@@ -111,7 +111,8 @@ const char *PHandler_OpenTempFile(char *name, char *fullfilepath, int fplen)
 		FS_FreeFile(buf);
 		return NULL;
 	}
-	Com_sprintf(tmpfile, sizeof(tmpfile), "plugin.%s.tmp", name);
+	// Servers that share a home folder must not overwrite the copy another one is loading.
+	Com_sprintf(tmpfile, sizeof(tmpfile), "plugin.%s.%i.tmp", name, Cvar_VariableIntegerValue("net_port"));
 	/* If there is already such a file remove it now */
 	file = FS_SV_GetFilepath(tmpfile, fullfilepath, fplen);
 	if (file)
