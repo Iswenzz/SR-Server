@@ -139,6 +139,15 @@ void Cmd_CallVote_f(gentity_t *ent)
 		return;
 	}
 
+	// These votes run as console text with the names in it, and a name must not end or comment out a command there.
+	if (mask != VOTEFLAGS_KICK
+		&& (strlen(arg2) >= MAX_QPATH || strlen(arg3) >= MAX_QPATH || strpbrk(arg2, "\"/\r\n")
+			|| strpbrk(arg3, "\"/\r\n")))
+	{
+		SV_GameSendServerCommand(ent - g_entities, 0, va("%c \"GAME_INVALIDVOTESTRING\"\0", 0x65));
+		return;
+	}
+
 	if (!(g_voteFlags & mask))
 	{
 		SV_GameSendServerCommand(ent - g_entities, 0,

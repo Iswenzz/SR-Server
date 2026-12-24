@@ -1669,7 +1669,7 @@ void Cvar_Set_f(void)
 	l = 0;
 	for (i = 2; i < c; i++)
 	{
-		len = strlen(Cmd_Argv(i) + 1);
+		len = strlen(Cmd_Argv(i)) + 1;
 		if (l + len >= sizeof(combined) - 2)
 		{
 			break;

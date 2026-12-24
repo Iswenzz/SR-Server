@@ -58,7 +58,7 @@ static void SV_ConSay(client_t* cl, consaytype_t contype)
 	{
 		if (contype == SAY_CHAT)
 		{
-			strcpy(text, sv_contellname->string);
+			Q_strncpyz(text, sv_contellname->string, sizeof(text));
 		}
 		else
 		{
@@ -70,7 +70,7 @@ static void SV_ConSay(client_t* cl, consaytype_t contype)
 	{
 		if (contype == SAY_CHAT)
 		{
-			strcpy(text, sv_consayname->string);
+			Q_strncpyz(text, sv_consayname->string, sizeof(text));
 		}
 		p = Cmd_Args(cmd_argbuf, sizeof(cmd_argbuf));
 	}
@@ -80,7 +80,7 @@ static void SV_ConSay(client_t* cl, consaytype_t contype)
 		p[strlen(p) - 1] = 0;
 	}
 
-	strcat(text, p);
+	Q_strncat(text, sizeof(text), p);
 
 	switch (contype)
 	{
@@ -1411,7 +1411,7 @@ static void Cmd_ExecuteTranslatedCommand_f()
 
 	tmp = outstr;
 	i = 1;
-	while (*cmdstring)
+	while (*cmdstring && tmp - outstr < sizeof(outstr) - 1)
 	{
 		if (*cmdstring == '$')
 		{
@@ -1485,6 +1485,12 @@ static void Cmd_ExecuteTranslatedCommand_f()
 		*tmp = *cmdstring;
 		cmdstring++;
 		tmp++;
+	}
+
+	if (*cmdstring)
+	{
+		Com_Printf(CON_CHANNEL_DONT_FILTER, "Too long for this command\n");
+		return;
 	}
 
 	*tmp = 0;

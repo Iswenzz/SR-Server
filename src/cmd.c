@@ -58,7 +58,7 @@ void Cbuf_AddText(const char *text)
 			new_buf = realloc(NULL, len + cmd_text.cursize);
 			if (new_buf != NULL)
 			{
-				Com_Memcpy(new_buf, cmd_text_buf, len + cmd_text.cursize);
+				Com_Memcpy(new_buf, cmd_text_buf, cmd_text.cursize);
 			}
 		}
 		else
@@ -105,7 +105,7 @@ void Cbuf_InsertText(const char *text)
 			new_buf = realloc(NULL, len + cmd_text.cursize);
 			if (new_buf != NULL)
 			{
-				Com_Memcpy(new_buf, cmd_text_buf, len + cmd_text.cursize);
+				Com_Memcpy(new_buf, cmd_text_buf, cmd_text.cursize);
 			}
 		}
 		else
@@ -505,8 +505,8 @@ typedef struct
 	int cmd_argc;							// Number of all parsed tokens in all strings combined
 	int cmd_argcList[MAX_TOKENIZE_STRINGS]; // Number of parsed tokens in each string
 
-	char *cmd_argv[MAX_STRING_TOKENS]; // points into cmd_tokenized. cmd_argc must point into the free space of
-									   // cmd_tokenized
+	char *cmd_argv[MAX_STRING_TOKENS + 1]; // points into cmd_tokenized. cmd_argc must point into the free space of
+										   // cmd_tokenized
 	char cmd_tokenized[BIG_INFO_STRING + MAX_STRING_TOKENS]; // will have 0 bytes inserted
 } cmdTokenizer_t;
 

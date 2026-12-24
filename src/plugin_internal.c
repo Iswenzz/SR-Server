@@ -124,7 +124,7 @@ void PHandler_ChatPrintf(int slot, char *fmt, ...)
 
 	cl = slot >= 0 ? &(svs.clients[slot]) : NULL;
 	va_start(vl, fmt);
-	vsprintf(str, fmt, vl);
+	Q_vsnprintf(str, sizeof(str), fmt, vl);
 	va_end(vl);
 	SV_SendServerCommand(cl, "h \"%s\"", str);
 }
@@ -135,7 +135,7 @@ void PHandler_BoldPrintf(int slot, char *fmt, ...)
 	va_list vl;
 	cl = slot >= 0 ? &(svs.clients[slot]) : NULL;
 	va_start(vl, fmt);
-	vsprintf(str, fmt, vl);
+	Q_vsnprintf(str, sizeof(str), fmt, vl);
 	va_end(vl);
 	SV_SendServerCommand(cl, "c \"%s\"", str);
 }

@@ -762,7 +762,7 @@ void Info_SetValueForKey(char *s, const char *key, const char *value)
 
 	Com_sprintf(newi, sizeof(newi), "\\%s\\%s", key, value);
 
-	if (strlen(newi) + strlen(s) > MAX_INFO_STRING)
+	if (strlen(newi) + strlen(s) >= MAX_INFO_STRING)
 	{
 		Com_PrintWarning(CON_CHANNEL_SYSTEM, "Info string length exceeded\n");
 		return;
@@ -828,7 +828,7 @@ void BigInfo_SetValueForKey(char *s, const char *key, const char *value)
 
 	Com_sprintf(newi, sizeof(newi), "\\%s\\%s", key, value);
 
-	if (strlen(newi) + strlen(s) > BIG_INFO_STRING)
+	if (strlen(newi) + strlen(s) >= BIG_INFO_STRING)
 	{
 		Com_PrintWarning(CON_CHANNEL_SYSTEM, "Info string length exceeded\n");
 		return;

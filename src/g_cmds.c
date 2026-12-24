@@ -904,6 +904,7 @@ void ClientCommand(int clientNum)
 	}
 	else
 	{
-		SV_GameSendServerCommand(clientNum, 0, va("%c \"GAME_UNKNOWNCLIENTCOMMAND\x15%s\"", 101, cmd));
+		// va() ends the server on a string over 1023 characters
+		SV_GameSendServerCommand(clientNum, 0, va("%c \"GAME_UNKNOWNCLIENTCOMMAND\x15%.64s\"", 101, cmd));
 	}
 }
