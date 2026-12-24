@@ -418,7 +418,7 @@ static int FT_ReceiveData(ftRequest_t* request)
 */
 static void HTTP_EncodeChar(unsigned char chr, unsigned char* encodedchr)
 {
-	sprintf((char*)encodedchr, "%%%X", (char)chr);
+	sprintf((char*)encodedchr, "%%%02X", chr);
 }
 
 static int HTTP_EncodeURL(const char* inurl, char* outencodedurl, int len, qboolean forform)
@@ -685,7 +685,7 @@ static int HTTP_ProcessChunkedEncoding(ftRequest_t* request, qboolean connection
 		{
 			return -1;
 		}
-		if (request->recvmsg.cursize - request->recvmsg.readcount >= chunksize + 2)
+		if (request->recvmsg.cursize - request->recvmsg.readcount - 2 >= chunksize)
 		{
 			writeoffset = request->headerLength + request->currentChunkLength;
 			memmove(request->recvmsg.data + writeoffset, request->recvmsg.data + request->recvmsg.readcount, chunksize);
@@ -905,7 +905,7 @@ int HTTP_SendReceiveData(ftRequest_t* request)
 				}
 				request->contentLengthArrived = 1;
 				request->contentLength = atoi(line + 15);
-				if (request->contentLength < 0)
+				if (request->contentLength < 0 || request->contentLength > 1024 * 1024 * 640)
 				{
 					request->contentLength = 0;
 					return -1;
@@ -974,13 +974,15 @@ int HTTP_SendReceiveData(ftRequest_t* request)
 
 		request->headerLength = request->recvmsg.readcount;
 
+		// The chunks tell the length, whatever else the header says
+		if (request->chunkedEncoding)
+		{
+			request->contentLengthArrived = 0;
+			request->contentLength = 0;
+		}
 		if (request->contentLengthArrived)
 		{
 			request->finallen = request->contentLength + request->headerLength;
-			if (request->finallen > 1024 * 1024 * 640)
-			{
-				request->finallen = request->headerLength;
-			}
 		}
 	}
 	/* Header was complete */
@@ -1421,7 +1423,7 @@ static void FTP_GetPassiveAddress(const char* line, netadr_t* adr)
 		return;
 	i++;
 
-	for (j = 0; j < sizeof(numbers); j++)
+	for (j = 0; j < sizeof(numbers) / sizeof(numbers[0]); j++)
 	{
 		numbers[j] = atoi(&line[i]);
 
@@ -2199,18 +2201,36 @@ ftRequest_t* FileDownloadRequest(const char* url)
  */
 int FileDownloadSendReceive(ftRequest_t* request)
 {
+	int result;
+
 	switch (request->protocol)
 	{
 	case FT_PROTO_HTTPS:
 	case FT_PROTO_HTTP:
-		return HTTP_SendReceiveData(request);
-
+		result = HTTP_SendReceiveData(request);
+		break;
 	case FT_PROTO_FTP:
-
-		return FTP_SendReceiveData(request);
+		result = FTP_SendReceiveData(request);
+		break;
 	default:
 		return -1;
 	}
+
+	// The other end can take the connection and then say nothing, and the callers wait for as long as this returns 0.
+	const int moved
+		= request->totalreceivedbytes + request->transfertotalreceivedbytes - request->sendmsg.cursize;
+	if (result != 0 || moved != request->moved || !request->movedTime)
+	{
+		request->moved = moved;
+		request->movedTime = Sys_Milliseconds();
+		return result;
+	}
+	if (Sys_Milliseconds() - request->movedTime < FT_IDLETIMEOUT)
+	{
+		return 0;
+	}
+	Com_Printf(CON_CHANNEL_FILEDL, "No answer from %s\n", request->address);
+	return -1;
 }
 
 /*

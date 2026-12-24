@@ -10,6 +10,7 @@
 #include "sys_net.h"
 
 #define HTTP_CONNECTTIMEOUT 15000
+#define FT_IDLETIMEOUT 15000
 
 typedef enum
 {
@@ -60,6 +61,8 @@ typedef struct
 #ifndef NO_TLS
 	struct tlsstate_s* tls;
 #endif
+	int moved;
+	int movedTime;
 } ftRequest_t;
 
 typedef enum

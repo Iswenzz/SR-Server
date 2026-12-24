@@ -2057,10 +2057,12 @@ qboolean SV_RunDownload(const char* url, const char* filename)
 		return qfalse;
 	}
 
-	len = FS_SV_BaseWriteFile(filename, curfileobj->recvmsg.data + curfileobj->headerLength, curfileobj->contentLength);
+	// An FTP file is not in recvmsg, that is the control connection
+	len = FS_SV_BaseWriteFile(filename, curfileobj->extrecvmsg->data + curfileobj->headerLength,
+		curfileobj->contentLength);
 	if (len != curfileobj->contentLength)
 	{
-		len = FS_SV_HomeWriteFile(filename, curfileobj->recvmsg.data + curfileobj->headerLength,
+		len = FS_SV_HomeWriteFile(filename, curfileobj->extrecvmsg->data + curfileobj->headerLength,
 			curfileobj->contentLength);
 		if (len != curfileobj->contentLength)
 		{
