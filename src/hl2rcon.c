@@ -97,6 +97,11 @@ void HL2Rcon_SourceRconStreaming_enable(int type, uint64_t steamid)
 
 void HL2Rcon_SourceRconDisconnect(netadr_t* from, int connectionId)
 {
+	// All places were taken, see HL2Rcon_SourceRconIdentEvent
+	if (connectionId == -1)
+	{
+		return;
+	}
 	if (connectionId < 0 || connectionId >= MAX_RCONUSERS)
 	{
 		Com_Error(ERR_FATAL, "HL2Rcon_SourceRconDisconnect: bad connectionId: %i", connectionId);
@@ -464,7 +469,11 @@ void HL2Rcon_ExecuteConsoleCommand(const char* command, uint64_t steamid)
 			i++;
 		}
 		if (i > 29 || i < 3)
+		{
+			Com_EndRedirect();
+			Cmd_SetCurrentInvokerInfo(oldpower, oldinvokerclnum, oldinvokersteamid, oldinvokername);
 			return;
+		}
 
 		Q_strncpyz(cmd, command, i + 1);
 

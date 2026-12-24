@@ -18,7 +18,14 @@ void NET_UDPPacketEvent(netadr_t* from, void* data, int len, int buflen)
 	{
 		return;
 	}
+	// Readers look past a short packet for its command, where the one before it still is.
+	if (len < buflen)
+	{
+		((byte*)data)[len] = 0;
+	}
 	MSG_InitReadOnly(&msg, data, len);
+	// The last fragment of a message is replaced by the whole message.
+	msg.maxsize = buflen;
 
 	SV_PacketEvent(from, &msg);
 }

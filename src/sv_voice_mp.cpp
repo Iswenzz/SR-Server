@@ -159,7 +159,8 @@ extern "C"
 					return;
 				}
 				voicePacket.dataSize = MSG_ReadShort(msg);
-				if (voicePacket.dataSize <= 0 || voicePacket.dataSize > MAX_VOICE_PACKET_DATA)
+				// The size goes on to the listeners as one byte
+				if (voicePacket.dataSize <= 0 || voicePacket.dataSize >= MAX_VOICE_PACKET_DATA)
 				{
 					Com_Printf(CON_CHANNEL_SERVER, "Received invalid voice packet of size %i from %s\n",
 						voicePacket.dataSize, cl->name);

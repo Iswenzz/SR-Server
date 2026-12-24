@@ -630,6 +630,7 @@ void SV_ReceiveStats_f(client_t *cl, msg_t *msg)
 	if (size != sizeof(cl->stats))
 	{
 		SV_DropClient(cl, "Received stats data of invalid length");
+		return;
 	}
 	if (cl->receivedstats == 1)
 	{
@@ -2181,7 +2182,7 @@ __optimize3 __regparm2 void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
 
 		if (sv_shownet->integer == clnum)
 		{
-			if (!clc_strings[c])
+			if (c < 0 || !clc_strings[c])
 			{
 				Com_Printf(CON_CHANNEL_SERVER, "%3i:BAD CMD %i\n", decompressMsg.readcount - 1, c);
 			}
@@ -2391,6 +2392,10 @@ void __cdecl SV_VerifyPaks_f(client_t *cl)
 			}
 			// Duplicated checksum test
 			nClientPaks = i - 1;
+			if (nClientPaks < 0)
+			{
+				bGood = 0;
+			}
 			for (i = 0; i < nClientPaks; ++i)
 			{
 				for (j = 0; j < nClientPaks; ++j)
@@ -2795,12 +2800,12 @@ void SV_SelectDownloadBlocksX_f(client_t *cl, msg_t *msg)
 	cl->downloadEOF = qfalse;
 
 	// Expected file is longer than in reality
-	if (cl->downloadBeginOffset > cl->downloadSize)
+	if (cl->downloadBeginOffset < 0 || cl->downloadBeginOffset > cl->downloadSize)
 	{
 		cl->downloadBeginOffset = cl->downloadSize;
 	}
 	// Expected file is longer than in reality
-	if (cl->downloadBeginOffset + cl->downloadNumBytes > cl->downloadSize)
+	if (cl->downloadNumBytes > cl->downloadSize - cl->downloadBeginOffset)
 	{
 		cl->downloadNumBytes = cl->downloadSize - cl->downloadBeginOffset;
 	}
@@ -3135,6 +3140,8 @@ void SV_ExecuteReliableMessage(client_t *client)
 }
 
 #define RNET_DEFAULT_BUFFER_SIZE 16 * 1024
+// The client says how long its message is, and the memory is taken before it arrives.
+#define RNET_MAX_MESSAGE_SIZE (8 * 1024 * 1024)
 
 void SV_ReceiveReliableMessages(client_t *client)
 {
@@ -3168,8 +3175,9 @@ void SV_ReceiveReliableMessages(client_t *client)
 
 		messagesize = MSG_ReadLong(msg);
 
-		if (messagesize < 0)
+		if (messagesize < 0 || messagesize > RNET_MAX_MESSAGE_SIZE)
 		{
+			SV_DropClient(client, "Reliable message of invalid length");
 			return;
 		}
 		//		Com_Printf(CON_CHANNEL_SERVER,"Received %d bytes of %d\n", msg->cursize - 4, messagesize);

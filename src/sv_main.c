@@ -647,8 +647,9 @@ static qboolean SVC_RateLimit(leakyBucket_t *bucket, int burst, int period)
 	if (bucket != NULL)
 	{
 		unsigned long long now = com_uFrameTime;
-		int interval = now - bucket->lastTime;
-		int expired = interval / period;
+		// In microseconds, an int is full after 35 minutes.
+		long long interval = now - bucket->lastTime;
+		long long expired = interval / period;
 		int expiredRemainder = interval % period;
 
 		if (expired > bucket->burst)
@@ -1502,7 +1503,8 @@ __optimize3 __regparm2 static void SVC_RemoteCommand(netadr_t *from, msg_t *msg)
 		while (cmd_aux[0] != '"' && cmd_aux[0])
 			cmd_aux++;
 
-		cmd_aux++;
+		if (cmd_aux[0])
+			cmd_aux++;
 	}
 	else
 	{
@@ -4409,7 +4411,7 @@ void SV_SayToPlayers(int clnum, int team, char *text)
 		SV_SendServerCommand(NULL, "h \"%s\"", text);
 		return;
 	}
-	for (cl = svs.clients, clnum = 0; clnum < sv_maxclients->integer; clnum++)
+	for (cl = svs.clients, clnum = 0; clnum < sv_maxclients->integer; clnum++, cl++)
 	{
 		if (cl->state < CS_ACTIVE)
 			continue;
