@@ -1358,6 +1358,16 @@ void Init_Watchdog()
 	Sys_SetThreadName(tid, "Watchdog");
 }
 
+// The file belongs to the CoD4X project: only its list of master servers is taken, nothing in it runs as a command.
+static void Com_ApplyGlobalConfig(const char* text)
+{
+	char servers[1024];
+	const char* line = strstr(text, "set sv_masterservers \"");
+
+	if (line && sscanf(line, "set sv_masterservers \"%1023[^\"\r\n]", servers) == 1)
+		Cvar_Set2("sv_masterservers", servers, qfalse);
+}
+
 qboolean Com_TryDownloadAndExecGlobalConfig()
 {
 	ftRequest_t* curfileobj;
@@ -1408,9 +1418,7 @@ qboolean Com_TryDownloadAndExecGlobalConfig()
 		FS_StripTrailingSeperator(globconfospath);
 
 		FS_WriteFileOSPath(globconfospath, content, strlen(content));
-		Cbuf_AddText(content);
-		Cbuf_AddText("\n");
-		Cbuf_Execute();
+		Com_ApplyGlobalConfig(content);
 		result = qtrue;
 	}
 	FileDownloadFreeRequest(curfileobj);
@@ -1428,9 +1436,7 @@ void Com_DownloadAndExecGlobalConfig()
 		FS_StripTrailingSeperator(globconfospath);
 		if (FS_ReadFileOSPath(globconfospath, (void**)&buf) >= 0)
 		{
-			Cbuf_AddText(buf);
-			Cbuf_AddText("\n");
-			Cbuf_Execute();
+			Com_ApplyGlobalConfig(buf);
 			FS_FreeFileOSPath(buf);
 		}
 	}
