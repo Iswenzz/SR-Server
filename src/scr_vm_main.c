@@ -1042,6 +1042,10 @@ void RuntimeError(char *pos, int arg4, char *message, char *a4)
 {
 	int errtype;
 
+	if (!Scr_CountRuntimeError() && !gScrVmPub.terminal_error)
+	{
+		return;
+	}
 	if (!gScrVarPub.developer && !gScrVmPub.terminal_error)
 	{
 		return;

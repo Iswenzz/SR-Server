@@ -7,12 +7,18 @@
 #include "g_shared.h"
 #include <setjmp.h>
 
+// Printing one takes about a quarter of a millisecond.
+#define MAX_PRINTED_ERRORS 100
+#define MAX_FRAME_ERRORS 10000
+
 int g_script_error_level;
 jmp_buf g_script_error[33];
 char error_message[1024];
 cvar_t *logScriptTimes;
 cvar_t *scrVmEnableScripts;
 int gScrExecuteTime;
+static int errorsStart;
+static int errorsCount;
 
 extern "C" VariableValue GetEntityFieldValue(unsigned int classnum, int entnum, int offset)
 {
@@ -176,7 +182,9 @@ extern "C"
 		{
 			if (gScrVmPub.function_count || gScrVmPub.debugCode)
 			{
-				Com_Printf(CON_CHANNEL_LOGFILEONLY, "throwing script exception: %s\n", gScrVarPub.error_message);
+				if (errorsCount < MAX_PRINTED_ERRORS || errorsStart != gScrVmGlob.starttime)
+					Com_Printf(
+						CON_CHANNEL_LOGFILEONLY, "throwing script exception: %s\n", gScrVarPub.error_message);
 				Scr_ErrorJumpOut();
 			}
 			Sys_Error("%s", gScrVarPub.error_message);
@@ -477,9 +485,31 @@ extern "C"
 		return 0;
 	}
 
+	// Counts an error of the threads running now, and tells whether it is still worth its log lines.
+	bool Scr_CountRuntimeError()
+	{
+		if (errorsStart != gScrVmGlob.starttime)
+		{
+			errorsStart = gScrVmGlob.starttime;
+			errorsCount = 0;
+		}
+		++errorsCount;
+		if (errorsCount == MAX_PRINTED_ERRORS + 1)
+			Com_Printf(CON_CHANNEL_SCRIPT, "^1More than %d script errors in one frame, the next ones are not printed\n",
+				MAX_PRINTED_ERRORS);
+		return errorsCount <= MAX_PRINTED_ERRORS;
+	}
+
 	bool Scr_ScriptRuntimecheckInfiniteLoop()
 	{
 		int now = Sys_Milliseconds();
+
+		// A loop up to the size of something undefined never ends. Only its thread is broken, the map can go on.
+		if (errorsCount > MAX_FRAME_ERRORS && errorsStart == gScrVmGlob.starttime)
+		{
+			errorsCount = 0;
+			return true;
+		}
 
 		if (now - gScrVmGlob.starttime > 6000)
 		{

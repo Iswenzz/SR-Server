@@ -777,6 +777,7 @@ extern "C"
 	void GScr_GetCvar();
 	void GScr_AddScriptCommand();
 	void RuntimeError(char *a3, int arg4, char *message, char *a4);
+	bool Scr_CountRuntimeError();
 	const char *Scr_GetPlayername(gentity_t *gent);
 	qboolean __cdecl Scr_IsValidGameType(const char *pszGameType);
 
