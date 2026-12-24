@@ -82,7 +82,11 @@ void Sys_DumpCrash(int signal, struct sigcontext* ctx)
 	char hash[65];
 	long unsigned size = sizeof(hash);
 
+	const time_t now = time(NULL);
+
 	Com_Printf(CON_CHANNEL_SR_DEBUG, "This program has crashed with signal: %s\n", strsignal(signal));
+	Com_Printf(CON_CHANNEL_SR_DEBUG, "Time: %sUptime: %i s, map: %s\n", ctime(&now), Sys_Seconds(),
+		Cvar_VariableString("mapname"));
 	Com_Printf(CON_CHANNEL_SR_DEBUG, "The current Gameversion is: %s %s %s type '%c' build %i %s\n", GAME_STRING,
 		Q3_VERSION, PLATFORM_STRING, 'e', Sys_GetBuild(), __DATE__);
 	Sec_HashFile(SEC_HASH_SHA256, Sys_ExeFile(), hash, &size, qfalse);
@@ -102,9 +106,14 @@ void Sys_SigHandler(int signal, struct sigcontext ctx)
 	if (signal == SIGSEGV || signal == SIGTRAP || signal == SIGBUS || signal == SIGIOT || signal == SIGILL
 		|| signal == SIGFPE)
 	{
+		const qboolean stopping = Sys_BeginCrash();
+
 		Sys_DumpCrash(signal, &ctx);
+		if (stopping)
+			_exit(2);
+		Sys_DoSignalAction(signal, strsignal(signal));
 	}
-	Sys_DoSignalAction(signal, strsignal(signal));
+	Sys_RequestQuit(signal);
 }
 
 /*

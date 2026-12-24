@@ -364,6 +364,7 @@ do the apropriate things.
 void Com_Quit_f(void)
 {
 	Com_Printf(CON_CHANNEL_SYSTEM, "quitting...\n");
+	Sys_BeginShutdownWatchdog();
 
 	// don't try to shutdown if we are in a recursive error
 	PHandler_Event(PLUGINS_ONTERMINATE, NULL); // Notify all plugins to hold and stop threads now
@@ -1146,8 +1147,8 @@ void QDECL Com_Error(int code, const char* fmt, ...)
 	{
 		Com_Printf(CON_CHANNEL_SYSTEM, "********************\nERROR: %s\n********************\n", com_errorMessage);
 		// exit() has hung here with every thread on a lock; the watchdog _exits so pm2 restarts us.
-		Sys_BeginShutdownWatchdog();
-		SV_Shutdown(va("Server crashed: %s", com_errorMessage));
+		Sys_BeginCrash();
+		SV_Shutdown(va("Server crashed: %.900s", com_errorMessage));
 		/*FS_PureServerSetLoadedPaks("", "");*/
 		com_errorEntered = qfalse;
 		mainThreadInError = qfalse;
@@ -1156,9 +1157,9 @@ void QDECL Com_Error(int code, const char* fmt, ...)
 	}
 	else
 	{
-		Sys_BeginShutdownWatchdog();
+		Sys_BeginCrash();
 		SV_SApiShutdown();
-		SV_Shutdown(va("Server fatal crashed: %s", com_errorMessage));
+		SV_Shutdown(va("Server fatal crashed: %.900s", com_errorMessage));
 		exit(1);
 	}
 	NET_Shutdown();

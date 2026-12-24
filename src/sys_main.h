@@ -56,6 +56,8 @@ extern "C"
 	const char *Sys_GetUsername();
 	void Sys_SetExitCmdline(const char *);
 	void Sys_DoSignalAction(int signal, const char *);
+	void Sys_RequestQuit(int signal);
+	qboolean Sys_BeginCrash(void);
 	void Sys_SetExeFile(const char *);
 	void Sys_SetExeFileShort(const char *);
 	int Sys_Main(char *commandLine);

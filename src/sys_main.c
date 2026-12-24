@@ -13,6 +13,7 @@
 #include "sec_crypto.h"
 #include "cmd.h"
 #include "sapi.h"
+#include "plugin_handler.h"
 #include "xassets/extractor.h"
 #include <libgen.h>
 #include <signal.h>
@@ -172,6 +173,7 @@ const char* Sys_GetCommandline(void)
 void Sys_DoSignalAction(int signal, const char* sigstring)
 {
 	static qboolean signalcaught = qfalse;
+	const qboolean crashed = signal != SIGTERM && signal != SIGINT;
 	char termmsg[MAX_STRING_CHARS];
 #ifndef _WIN32
 	if (signal == SIGCHLD)
@@ -195,16 +197,19 @@ void Sys_DoSignalAction(int signal, const char* sigstring)
 		Com_sprintf(termmsg, sizeof(termmsg), "\nServer received signal: %s\nTerminating server...", sigstring);
 		SV_Shutdown(termmsg);
 		SV_SApiShutdown();
+		// Lets the plugins finish what they queued, which the exit handlers do otherwise.
+		if (crashed)
+			PHandler_Event(PLUGINS_ONTERMINATE, NULL);
 		Sys_EnterCriticalSection(2);
 
 		Com_CloseLogFiles(); // close all open logfiles
 		FS_Shutdown(qtrue);
 	}
 
-	if (signal == SIGTERM || signal == SIGINT)
-		Sys_Exit(1);
-	else
-		Sys_Exit(2);
+	// Static destructors after a crash only crash again.
+	if (crashed)
+		_exit(2);
+	Sys_Exit(1);
 }
 
 void Sys_PrintBinVersion(const char* name)
@@ -342,6 +347,45 @@ const char* Sys_DefaultAppPath(void)
 	#endif
 #endif
 
+#define CRASH_EXIT_SECONDS 10
+
+// Written by signal handlers, so no locks and no thread is made there.
+static volatile int quitSignal;
+static volatile int shutdownDeadline;
+
+void* Sys_ShutdownWatchdogThread(void* arg)
+{
+	while (!shutdownDeadline || (int)(Sys_Milliseconds() - shutdownDeadline) < 0)
+		Sys_SleepSec(1);
+
+	_exit(-64);
+	return NULL;
+}
+
+void Sys_BeginShutdownWatchdog()
+{
+	if (!shutdownDeadline)
+		shutdownDeadline = (Sys_Milliseconds() + (sys_shutdowntimeout ? sys_shutdowntimeout->integer : 30) * 1000) | 1;
+}
+
+// Returns true when the server was already shutting down.
+qboolean Sys_BeginCrash(void)
+{
+	const qboolean stopping = shutdownDeadline != 0;
+	const int deadline = (Sys_Milliseconds() + CRASH_EXIT_SECONDS * 1000) | 1;
+
+	if (!stopping || deadline - shutdownDeadline < 0)
+		shutdownDeadline = deadline;
+	return stopping;
+}
+
+// Shutting down inside a signal handler can wait for a lock the interrupted code holds, so the main loop does it.
+void Sys_RequestQuit(int signal)
+{
+	Sys_BeginShutdownWatchdog();
+	quitSignal = signal;
+}
+
 int Sys_Main(char* commandLine)
 {
 	Q_strncpyz(cmdline, commandLine, sizeof(cmdline));
@@ -359,6 +403,9 @@ int Sys_Main(char* commandLine)
 
 	Com_InitSmallZoneMemory();
 
+	threadid_t watchdog;
+	Sys_CreateNewThread(Sys_ShutdownWatchdogThread, &watchdog, NULL);
+
 	CON_Init();
 	extractor_init();
 	/*    Sys_ImageFindConstant();   */
@@ -371,6 +418,10 @@ int Sys_Main(char* commandLine)
 
 	while (1)
 	{
+		if (quitSignal == SIGINT)
+			Sys_DoSignalAction(SIGINT, "Interrupt");
+		else if (quitSignal)
+			Sys_DoSignalAction(SIGTERM, "Terminated");
 		Com_Frame();
 	}
 }
@@ -392,37 +443,6 @@ void Sys_Restart(const char* reason)
 void Sys_BeginLoadThreadPriorities() { }
 
 void Sys_EndLoadThreadPriorities() { }
-
-void* Sys_ShutdownWatchdogThread(void* arg)
-{
-	int timeoutsec = (int)arg;
-	int maxmsec = timeoutsec * 1000 + Sys_Milliseconds();
-
-	do
-	{
-		Sys_SleepSec(1);
-	} while (Sys_Milliseconds() < maxmsec);
-
-	_exit(-64);
-	return NULL;
-}
-
-void Sys_BeginShutdownWatchdog()
-{
-	static qboolean watchdogActive = false;
-	if (watchdogActive)
-	{
-		return;
-	}
-	threadid_t tinfo;
-	int timeout = 30;
-	if (sys_shutdowntimeout)
-	{
-		timeout = sys_shutdowntimeout->integer;
-	}
-	watchdogActive = true;
-	Sys_CreateNewThread(Sys_ShutdownWatchdogThread, &tinfo, (void*)timeout);
-}
 
 void Sys_Sleep(int msec)
 {
