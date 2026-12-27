@@ -1,6 +1,7 @@
 ;Imports of g_weapon:
 	extern bulletPriorityMap
 	extern SR_SkipFireWeapon
+	extern SR_HasWeaponKick
 	extern G_LocationalTrace
 	extern melee_debug
 	extern colorRed
@@ -1419,6 +1420,17 @@ Weapon_RocketLauncher_Fire_30:
 	mov edx, [eax+0x15c]
 	test edx, edx
 	jz Weapon_RocketLauncher_Fire_20
+	; -------------------------- SR_HasWeaponKick --------------------------
+	mov [ebp-0x7c], ecx			; the missile
+	mov eax, [ebp+0xc]
+	mov [esp], eax				; weapon
+	call SR_HasWeaponKick
+	mov ecx, [ebp-0x7c]
+	test eax, eax
+	jz Weapon_RocketLauncher_Fire_20	; zero -> the shot does not push its player
+	mov edx, [ebp+0x8]
+	mov edx, [edx+0x15c]
+	; -------------------------- SR_HasWeaponKick --------------------------
 	lea eax, [edx+0x28]
 	movss xmm1, dword [_float__64_00000000]
 	movss xmm0, dword [ebx]

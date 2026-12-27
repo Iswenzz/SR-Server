@@ -258,6 +258,14 @@ int SR_SkipFireWeapon(gentity_t *ent)
 	return player && player->PMove->IsQ3Weapon(player->ps->weapon);
 }
 
+// The engine pushes the player back 64 u/s for each projectile that is not of the grenade class, a boost for whoever
+// picks such a weapon. Only the RPG keeps it: nobody can pick it, and the maps that hand it out have jumps made for it.
+int SR_HasWeaponKick(int weapon)
+{
+	const WeaponDef *def = BG_GetWeaponDef(weapon);
+	return def && def->szInternalName && !std::strcmp(def->szInternalName, "rpg_mp");
+}
+
 int SR_PmoveAirMove(pmove_t *pm, pml_t *pml)
 {
 	const auto &player = Player::Get(pm->ps->clientNum);

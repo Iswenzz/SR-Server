@@ -46,6 +46,7 @@ int SR_PmoveWalkMove(struct pmove_t *pm, struct pml_t *pml);
 int SR_PmoveAirMove(struct pmove_t *pm, struct pml_t *pml);
 void SR_PmoveWeapon(struct pmove_t *pm, struct pml_t *pml);
 int SR_SkipFireWeapon(gentity_t *ent);
+int SR_HasWeaponKick(int weapon);
 int SR_PmoveGroundTrace(struct pmove_t *pm, struct pml_t *pml);
 int SR_PmoveCrashLand(playerState_t *ps, struct pml_t *pml);
 
