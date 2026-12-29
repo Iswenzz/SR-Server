@@ -211,7 +211,7 @@ namespace SR
 			// From the floor itself, which a player stands up to GROUND_DISTANCE above
 			if (!grounded || std::abs(ps->origin[2] - fall[0]) > 2.0f * GROUND_DISTANCE)
 				fall[0] = ps->origin[2];
-			fall[1] = ps->velocity[2];
+			fall[1] = std::nearbyint(ps->velocity[2]); // Whole between two frames of Quake 3
 		}
 		const float gravity = static_cast<float>(ps->gravity) * pml->frametime;
 
@@ -274,8 +274,9 @@ namespace SR
 
 		if (speed == 0.0f)
 		{
+			// Without OVERCLIP, whose rest a CPM jump would add to its own speed
 			if (glm::dot(ps->velocity, normal) < 0.0f)
-				ClipVelocity(ps->velocity, normal, ps->velocity, OVERCLIP);
+				ClipVelocity(ps->velocity, normal, ps->velocity, 1.0f);
 		}
 		else if (still)
 			ps->velocity = { 0.0f, 0.0f, speed };
