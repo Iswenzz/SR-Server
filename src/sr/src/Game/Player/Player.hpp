@@ -33,7 +33,7 @@ namespace SR
 		vec2_t oldVelocity;
 		float leanf;
 		int groundEntityNum;
-		vec2_t vLadderVec;
+		vec3_t vLadderVec;
 		int jumpTime;
 		float jumpOriginZ;
 		int damageTimer;

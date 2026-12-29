@@ -171,7 +171,7 @@ namespace SR
 		Vector2Copy(ps->oldVelocity, state.oldVelocity);
 		state.leanf = ps->leanf;
 		state.groundEntityNum = ps->groundEntityNum;
-		Vector2Copy(ps->vLadderVec, state.vLadderVec);
+		VectorCopy(ps->vLadderVec, state.vLadderVec);
 		state.jumpTime = ps->jumpTime;
 		state.jumpOriginZ = ps->jumpOriginZ;
 		state.damageTimer = ps->damageTimer;
@@ -210,7 +210,7 @@ namespace SR
 		Vector2Copy(state.oldVelocity, ps->oldVelocity);
 		ps->leanf = state.leanf;
 		ps->groundEntityNum = state.groundEntityNum;
-		Vector2Copy(state.vLadderVec, ps->vLadderVec);
+		VectorCopy(state.vLadderVec, ps->vLadderVec);
 		ps->jumpTime = state.jumpTime;
 		ps->jumpOriginZ = state.jumpOriginZ;
 		ps->damageTimer = state.damageTimer;

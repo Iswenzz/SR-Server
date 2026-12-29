@@ -1,5 +1,8 @@
 #include "Q3.hpp"
 
+#include "Game/Player/PMove.hpp"
+#include "Game/Player/Player.hpp"
+
 #define pm_friction 6.0f
 #define pm_friction_cpm 8.0f
 #define pm_duck_scale 0.25f
@@ -20,11 +23,23 @@
 #define PM_CLIPTIME 200
 #define DOUBLE_JUMP_TIME 400
 
+#define FALL_STEP 0.008 // Quake 3's frame at 125 fps
+#define FALL_MAX_STEPS 8192
+#define FALL_MIN_SPEED 10.0
+#define FALL_BOUNCE_SPEED 80.0f // Slower ones, off a spawn or a step, do not go straight up
+#define FALL_DRIFT 4.0f
+#define FALL_GROUNDED 1e9f
+#define FALL_STILL_SPEED 5.0f // What the ground friction of one FALL_STEP stops
+#define GROUND_DISTANCE 0.25f
+#define SURFACE_EPSILON 0.125
+
 namespace SR
 {
 	void Q3::WalkMove(pmove_tt* pm, pml_tt* pml, bool cpm)
 	{
 		pm->ps->pm_flags |= PMF_NO_SPRINT;
+
+		Land(pm, pml);
 
 		if (JumpCheck(pm, pml, cpm))
 		{
@@ -96,7 +111,16 @@ namespace SR
 
 		// Don't do anything if standing still
 		if (pm->ps->velocity[0] == 0.0f && pm->ps->velocity[1] == 0.0f)
+		{
+			// An overbounce straight up has to leave now, CoD4 stops a player who did not move
+			if (pm->ps->velocity[2] > FALL_BOUNCE_SPEED)
+			{
+				pml->groundPlane = false;
+				pml->walking = false;
+				AirMove(pm, pml, cpm);
+			}
 			return;
+		}
 
 		StepSlideMove(pm, pml, false, cpm);
 	}
@@ -107,6 +131,7 @@ namespace SR
 		float forwardmove, rightmove, wishspeed, scale = 1.0f;
 		vec3 wishvel, wishdir;
 
+		StartFall(pm, pml);
 		Friction(pm, pml, cpm ? pm_friction_cpm : pm_friction);
 
 		forwardmove = pm->cmd.forwardmove;
@@ -156,6 +181,126 @@ namespace SR
 			ClipVelocity(ps->velocity, pml->groundTrace.normal, ps->velocity, OVERCLIP);
 
 		StepSlideMove(pm, pml, true, cpm);
+		KeepFall(pm);
+	}
+
+	// The fall is kept in vLadderVec, which only means something on a ladder: the height and the vertical speed it
+	// started with, then the sum of both after the last step. The server sends it, so prediction starts from it and
+	// a saved position carries it. A sum that is off means something else moved the player: a new fall.
+	static bool SameFall(const playerState_tt* ps, const pml_tt* pml)
+	{
+		// What a ladder or a spawn left there
+		if (glm::dot(ps->vLadderVec, ps->vLadderVec) < 1.01f)
+			return false;
+
+		// CoD4 takes up to half the gravity of a step off a player who starts to fall
+		const float drift = FALL_DRIFT + static_cast<float>(ps->gravity) * pml->frametime * 0.5f;
+		return std::abs(ps->origin[2] + ps->velocity[2] - ps->vLadderVec[2]) < drift;
+	}
+
+	void Q3::StartFall(pmove_tt* pm, pml_tt* pml)
+	{
+		const auto ps = pm->ps;
+		if (!Player::Get(ps->clientNum)->PMove->HasOverbounce() || ps->pm_flags & PMF_LADDER)
+			return;
+
+		vec3& fall = ps->vLadderVec;
+		const bool grounded = fall[2] == FALL_GROUNDED;
+		if (grounded || !SameFall(ps, pml))
+		{
+			// From the floor itself, which a player stands up to GROUND_DISTANCE above
+			if (!grounded || std::abs(ps->origin[2] - fall[0]) > 2.0f * GROUND_DISTANCE)
+				fall[0] = ps->origin[2];
+			fall[1] = ps->velocity[2];
+		}
+		const float gravity = static_cast<float>(ps->gravity) * pml->frametime;
+
+		// CoD4 can stop a player who starts to fall from rest: at 1000 fps the top of a bounce would not come down
+		if (ps->velocity == vec3(0.0f))
+			ps->velocity[2] = -0.25f * gravity;
+
+		// The speed this step ends with if nothing is in the way
+		fall[2] = ps->velocity[2] - gravity;
+	}
+
+	// A step that ran into the floor is a landing, which Land judges on the next one. Into anything else, the fall
+	// starts over from there.
+	void Q3::KeepFall(pmove_tt* pm)
+	{
+		const auto ps = pm->ps;
+		if (!Player::Get(ps->clientNum)->PMove->HasOverbounce() || ps->pm_flags & PMF_LADDER)
+			return;
+
+		vec3& fall = ps->vLadderVec;
+		if (std::abs(ps->velocity[2] - fall[2]) > 0.5f)
+		{
+			trace_tt trace = {};
+			vec3 point = ps->origin;
+			point[2] -= GROUND_DISTANCE;
+
+			PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs, point, ps->clientNum, pm->tracemask);
+			if (trace.fraction == 1.0f || trace.normal[2] < 0.7f)
+			{
+				fall[0] = ps->origin[2];
+				fall[1] = ps->velocity[2];
+			}
+		}
+		fall[2] = ps->origin[2] + ps->velocity[2];
+	}
+
+	// Quake 3 overbounces when a frame ends just above the floor without having touched it: the ground is found with
+	// the whole speed of the fall left, and WalkMove turns it along the ground or up. Here the height of the fall
+	// decides which landings keep it, not the frame rate.
+	void Q3::Land(pmove_tt* pm, pml_tt* pml)
+	{
+		const auto ps = pm->ps;
+		vec3& fall = ps->vLadderVec;
+		const vec3 normal = pml->groundTrace.normal;
+		const float floor = ps->origin[2] - GROUND_DISTANCE * pml->groundTrace.fraction;
+		const bool landed = fall[2] != FALL_GROUNDED;
+		float speed = 0.0f;
+
+		if (landed && !(pml->groundTrace.surfaceFlags & SURF_NOOB) && SameFall(ps, pml))
+			speed = FallSpeed(fall[0] - floor, fall[1], static_cast<float>(ps->gravity));
+
+		fall = { floor, 0.0f, FALL_GROUNDED };
+		if (!landed)
+			return;
+
+		const bool still = !pm->cmd.forwardmove && !pm->cmd.rightmove
+			&& glm::length(vec2(ps->velocity)) < FALL_STILL_SPEED;
+		if (still && speed >= -FALL_BOUNCE_SPEED)
+			speed = 0.0f;
+
+		if (speed == 0.0f)
+		{
+			if (glm::dot(ps->velocity, normal) < 0.0f)
+				ClipVelocity(ps->velocity, normal, ps->velocity, OVERCLIP);
+		}
+		else if (still)
+			ps->velocity = { 0.0f, 0.0f, speed };
+		else // The floor may have taken what went into it already
+			ps->velocity += normal * ((speed - ps->velocity[2]) / normal[2]);
+	}
+
+	// The speed a fall reaches the ground with in frames of 125 fps, 0 when one of them runs into it.
+	float Q3::FallSpeed(double height, double velocity, double gravity)
+	{
+		double gap = height + SURFACE_EPSILON;
+
+		for (int i = 0; i < FALL_MAX_STEPS; i++)
+		{
+			const double end = velocity - gravity * FALL_STEP;
+			const double next = gap + (velocity + end) * 0.5 * FALL_STEP;
+			if (next < SURFACE_EPSILON && next < gap)
+				return 0.0f;
+
+			gap = next;
+			velocity = std::nearbyint(end);
+			if (velocity <= FALL_MIN_SPEED && gap - GROUND_DISTANCE < SURFACE_EPSILON)
+				return velocity < -FALL_MIN_SPEED ? static_cast<float>(velocity) : 0.0f;
+		}
+		return 0.0f;
 	}
 
 	void Q3::GroundTrace(pmove_tt* pm, pml_tt* pml)

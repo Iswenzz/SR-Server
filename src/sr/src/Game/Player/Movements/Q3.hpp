@@ -10,6 +10,10 @@ namespace SR
 		static void WalkMove(pmove_tt* pm, pml_tt* pml, bool cpm = false);
 		static void AirMove(pmove_tt* pm, pml_tt* pml, bool cpm = false);
 		static void GroundTrace(pmove_tt* pm, pml_tt* pml);
+		static void StartFall(pmove_tt* pm, pml_tt* pml);
+		static void KeepFall(pmove_tt* pm);
+		static void Land(pmove_tt* pm, pml_tt* pml);
+		static float FallSpeed(double height, double velocity, double gravity);
 		static void AirControl(pmove_tt* pm, pml_tt* pml, const vec3& wishdir, float wishspeed);
 		static void Accelerate(playerState_tt* ps, pml_tt* pml, const vec3& wishdir, float wishspeed, float accel);
 		static void AccelerateWalk(const vec3& wishdir, pml_tt* pml, playerState_tt* ps, float wishspeed, float accel);

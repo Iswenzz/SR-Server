@@ -112,6 +112,13 @@ namespace SR
 		return mode == 4 || mode == 5;
 	}
 
+	// Racers use the Q3 air move too, without its overbounces.
+	bool PMove::HasOverbounce()
+	{
+		const MovementMode mode = GetMovementMode();
+		return mode == MovementMode::Q3 || mode == MovementMode::Q3CPM;
+	}
+
 	bool PMove::IsQ3Weapon(int weapon)
 	{
 		const WeaponDef *def = BG_GetWeaponDef(weapon);

@@ -59,6 +59,7 @@
 #define SURF_NONSOLID 0x4000  // don't collide against curves with this set
 #define SURF_NODLIGHT 0x20000 // don't dlight even if solid (solid lava, skies)
 #define SURF_NOCASTSHADOW 0x40000
+#define SURF_NOOB 0x80000 // Quake 3's "no overbounce", a bit CoD4 does not use
 #define SURF_MANTLEON 0x2000000
 #define SURF_MANTLEOVER 0x4000000
 #define SURF_PORTAL 0x80000000

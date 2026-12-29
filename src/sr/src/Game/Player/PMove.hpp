@@ -46,6 +46,7 @@ namespace SR
 		bool IsBig();
 		bool HasQ3Weapons();
 		bool IsQ3Cpm();
+		bool HasOverbounce();
 		bool IsQ3Weapon(int weapon);
 
 		void JumpUpdateSurface(pml_t *pml);
