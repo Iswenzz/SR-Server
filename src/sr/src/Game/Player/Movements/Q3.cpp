@@ -25,6 +25,7 @@
 
 #define FALL_STEP 0.008 // Quake 3's frame at 125 fps
 #define FALL_MAX_STEPS 8192
+#define FALL_TOUCHED 262144.0f // Added to the last step of a fall that ran into the floor
 #define FALL_MIN_SPEED 10.0
 #define FALL_BOUNCE_SPEED 80.0f // Slower ones, off a spawn or a step, do not go straight up
 #define FALL_DRIFT 4.0f
@@ -184,6 +185,11 @@ namespace SR
 		KeepFall(pm);
 	}
 
+	static bool Touched(const vec3& fall)
+	{
+		return fall[2] > FALL_TOUCHED * 0.5f && fall[2] != FALL_GROUNDED;
+	}
+
 	// The fall is kept in vLadderVec, which only means something on a ladder: the height and the vertical speed it
 	// started with, then the sum of both after the last step. The server sends it, so prediction starts from it and
 	// a saved position carries it. A sum that is off means something else moved the player: a new fall.
@@ -195,7 +201,8 @@ namespace SR
 
 		// CoD4 takes up to half the gravity of a step off a player who starts to fall
 		const float drift = FALL_DRIFT + static_cast<float>(ps->gravity) * pml->frametime * 0.5f;
-		return std::abs(ps->origin[2] + ps->velocity[2] - ps->vLadderVec[2]) < drift;
+		const float sum = ps->vLadderVec[2] - (Touched(ps->vLadderVec) ? FALL_TOUCHED : 0.0f);
+		return std::abs(ps->origin[2] + ps->velocity[2] - sum) < drift;
 	}
 
 	void Q3::StartFall(pmove_tt* pm, pml_tt* pml)
@@ -206,7 +213,7 @@ namespace SR
 
 		vec3& fall = ps->vLadderVec;
 		const bool grounded = fall[2] == FALL_GROUNDED;
-		if (grounded || !SameFall(ps, pml))
+		if (grounded || Touched(fall) || !SameFall(ps, pml))
 		{
 			// From the floor itself, which a player stands up to GROUND_DISTANCE above
 			if (!grounded || std::abs(ps->origin[2] - fall[0]) > 2.0f * GROUND_DISTANCE)
@@ -223,8 +230,9 @@ namespace SR
 		fall[2] = ps->velocity[2] - gravity;
 	}
 
-	// A step that ran into the floor is a landing, which Land judges on the next one. Into anything else, the fall
-	// starts over from there.
+	// A step that ran into the floor is a landing, which Land finishes on the next one. The floor has taken a part of
+	// the speed by then, so the vector now holds the one it came in with and the one it leaves with. Into anything
+	// else, the fall starts over from there.
 	void Q3::KeepFall(pmove_tt* pm)
 	{
 		const auto ps = pm->ps;
@@ -232,6 +240,7 @@ namespace SR
 			return;
 
 		vec3& fall = ps->vLadderVec;
+		bool touched = false;
 		if (std::abs(ps->velocity[2] - fall[2]) > 0.5f)
 		{
 			trace_tt trace = {};
@@ -244,8 +253,21 @@ namespace SR
 				fall[0] = ps->origin[2];
 				fall[1] = ps->velocity[2];
 			}
+			else
+			{
+				const float floor = ps->origin[2] - GROUND_DISTANCE * trace.fraction;
+				fall = { fall[2], LandingSpeed(ps, floor, fall[2]), 0.0f };
+				touched = true;
+			}
 		}
-		fall[2] = ps->origin[2] + ps->velocity[2];
+		fall[2] = ps->origin[2] + ps->velocity[2] + (touched ? FALL_TOUCHED : 0.0f);
+	}
+
+	// Who runs into a hill on the way up has not fallen yet.
+	float Q3::LandingSpeed(const playerState_tt* ps, float floor, float speed)
+	{
+		const vec3& fall = ps->vLadderVec;
+		return speed > 0.0f ? 0.0f : FallSpeed(fall[0] - floor, fall[1], static_cast<float>(ps->gravity));
 	}
 
 	// Quake 3 overbounces when a frame ends just above the floor without having touched it: the ground is found with
@@ -258,10 +280,12 @@ namespace SR
 		const vec3 normal = pml->groundTrace.normal;
 		const float floor = ps->origin[2] - GROUND_DISTANCE * pml->groundTrace.fraction;
 		const bool landed = fall[2] != FALL_GROUNDED;
+		const bool touched = Touched(fall);
+		const float before = touched ? fall[0] : ps->velocity[2];
 		float speed = 0.0f;
 
 		if (landed && !(pml->groundTrace.surfaceFlags & SURF_NOOB) && SameFall(ps, pml))
-			speed = FallSpeed(fall[0] - floor, fall[1], static_cast<float>(ps->gravity));
+			speed = touched ? fall[1] : LandingSpeed(ps, floor, before);
 
 		fall = { floor, 0.0f, FALL_GROUNDED };
 		if (!landed)
@@ -280,8 +304,11 @@ namespace SR
 		}
 		else if (still)
 			ps->velocity = { 0.0f, 0.0f, speed };
-		else // The floor may have taken what went into it already
-			ps->velocity += normal * ((speed - ps->velocity[2]) / normal[2]);
+		else
+		{
+			ps->velocity += normal * ((before - ps->velocity[2]) / normal[2]);
+			ps->velocity[2] = speed;
+		}
 	}
 
 	// The speed a fall reaches the ground with in frames of 125 fps, 0 when one of them runs into it.
